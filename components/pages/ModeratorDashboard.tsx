@@ -16,6 +16,7 @@ import {
   CalendarCheck,
   CalendarClock,
   Check,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
@@ -93,6 +94,8 @@ export default function ModeratorDashboard({
   };
 
   const todayFollowUps: any[] = dashboardData?.todayFollowUps || [];
+  const upcomingFollowUps: any[] = dashboardData?.upcomingFollowUps || [];
+  const yesterdayFollowUps: any[] = dashboardData?.yesterdayFollowUps || [];
   const hotProspects: Lead[] = dashboardData?.hotProspects || [];
 
   // Lead detail sheet state
@@ -109,6 +112,20 @@ export default function ModeratorDashboard({
 
   // Copied phone toast feedback
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
+
+  // Hot prospects slider pagination (4 cards per slide)
+  const [prospectSlide, setProspectSlide] = useState(0);
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
+  const PROSPECTS_PER_SLIDE = 4;
+  const totalProspectSlides = Math.max(
+    1,
+    Math.ceil(hotProspects.length / PROSPECTS_PER_SLIDE),
+  );
+  const safeProspectSlide = Math.min(prospectSlide, totalProspectSlides - 1);
+  const visibleProspects = hotProspects.slice(
+    safeProspectSlide * PROSPECTS_PER_SLIDE,
+    safeProspectSlide * PROSPECTS_PER_SLIDE + PROSPECTS_PER_SLIDE,
+  );
 
   const handleCopyPhone = (e: React.MouseEvent, phone: string) => {
     e.stopPropagation();
@@ -133,6 +150,150 @@ export default function ModeratorDashboard({
   const handleSelectLead = (lead: Lead) => {
     setSelectedLead(lead);
     setIsSheetOpen(true);
+  };
+
+  const renderFollowUpItem = (
+    item: any,
+    idx: number,
+    mode: "today" | "upcoming" | "yesterday",
+  ) => {
+    const lead = item.lead;
+    const followDate = new Date(item.followUpTs);
+    const timeFormatted = followDate.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    const dateFormatted = followDate.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+
+    const cardTone =
+      mode === "yesterday" || (mode === "today" && item.isOverdue)
+        ? "border-rose-200 bg-rose-50/40 hover:border-rose-400"
+        : mode === "today" && item.isDueNow
+          ? "border-amber-300 bg-amber-50/50 hover:border-amber-400 ring-1 ring-amber-300"
+          : "border-stone-200/90 bg-paper hover:border-botanical-600";
+
+    return (
+      <div
+        key={`${mode}-${lead.leadId || idx}`}
+        onClick={() => handleSelectLead(lead)}
+        className={`rounded-xl border p-4 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group ${cardTone}`}
+      >
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "yesterday" ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                <Clock className="h-3 w-3 text-rose-600" />
+                {item.isYesterday
+                  ? `Yesterday Overdue (${timeFormatted})`
+                  : `Overdue ${dateFormatted} (${timeFormatted})`}
+              </span>
+            ) : mode === "upcoming" ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                <CalendarClock className="h-3 w-3 text-blue-600" />
+                Tomorrow at {timeFormatted}
+              </span>
+            ) : item.isOverdue ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                <Clock className="h-3 w-3 text-rose-600" />
+                Overdue ({timeFormatted})
+              </span>
+            ) : item.isDueNow ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
+                <Clock className="h-3 w-3 text-amber-700" />
+                Due Now ({timeFormatted})
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage-100 text-botanical-900 border border-sage-300">
+                <CalendarClock className="h-3 w-3 text-botanical-700" />
+                Today at {timeFormatted}
+              </span>
+            )}
+
+            <Badge variant="sage" className="text-[10px] px-2 py-0">
+              {lead.source}
+            </Badge>
+
+            {lead.notes && lead.notes.length > 0 && (
+              <span className="text-[10px] text-stone-500 font-medium">
+                • {lead.notes.length} touchpoints logged
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 pt-0.5">
+            <h4 className="font-semibold text-sm text-botanical-900 group-hover:text-botanical-700 truncate">
+              {lead.name}
+            </h4>
+            {!lead.website && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-terracotta-100 px-2 py-0.2 text-[9px] font-bold text-terracotta-800 border border-terracotta-200 shrink-0">
+                <Target className="h-2.5 w-2.5" /> No Website
+              </span>
+            )}
+          </div>
+
+          {lead.address && (
+            <p className="text-[11px] text-stone-400 truncate">
+              {lead.address}
+            </p>
+          )}
+
+          {item.lastCallNote && (
+            <div className="rounded-lg bg-oatmeal-100/70 border border-stone-200/60 p-2 text-xs text-stone-600 flex items-start gap-1.5 mt-1">
+              <span className="font-semibold text-botanical-900 shrink-0">
+                Last note:
+              </span>
+              <span className="italic line-clamp-1 text-stone-700">
+                &quot;{item.lastCallNote.content}&quot;
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-stone-100">
+          {lead.phone ? (
+            <div className="flex items-center gap-1.5">
+              <a
+                href={`tel:${lead.phone}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-botanical-700 bg-botanical-800 text-paper hover:bg-botanical-900 text-xs font-bold transition-all shadow-2xs"
+              >
+                <PhoneCall className="h-3.5 w-3.5 text-sage-200" />
+                <span>{lead.phone}</span>
+              </a>
+              <button
+                type="button"
+                onClick={(e) => handleCopyPhone(e, lead.phone)}
+                className="h-8 w-8 rounded-xl border border-stone-200 bg-paper hover:bg-stone-50 flex items-center justify-center text-stone-500 hover:text-stone-700 transition-colors cursor-pointer"
+                title="Copy phone number"
+              >
+                {copiedPhone === lead.phone ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          ) : (
+            <span className="text-xs italic text-stone-400">
+              No direct phone
+            </span>
+          )}
+
+          <Button
+            size="sm"
+            onClick={(e) => handleOpenPipelineModal(e, lead)}
+            className="text-xs h-8 bg-paper hover:bg-stone-100 text-botanical-900 border border-stone-300 font-semibold gap-1.5 cursor-pointer shadow-2xs rounded-xl"
+          >
+            <PhoneForwarded className="h-3.5 w-3.5 text-terracotta-600" />
+            <span>Log Call Outcome</span>
+          </Button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -375,139 +536,97 @@ export default function ModeratorDashboard({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {todayFollowUps.map((item, idx) => {
-                    const lead = item.lead;
-                    const followDate = new Date(item.followUpTs);
-                    const timeFormatted =
-                      followDate.toLocaleTimeString("en-US", {
-                        hour: "numeric",
-                        minute: "2-digit",
-                        hour12: true,
-                      });
+                  {todayFollowUps.map((item, idx) =>
+                    renderFollowUpItem(item, idx, "today"),
+                  )}
+                </div>
+              )}
+            </Card>
 
-                    return (
-                      <div
-                        key={lead.leadId || idx}
-                        onClick={() => handleSelectLead(lead)}
-                        className={`rounded-xl border p-4 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group ${
-                          item.isOverdue
-                            ? "border-rose-200 bg-rose-50/40 hover:border-rose-400"
-                            : item.isDueNow
-                              ? "border-amber-300 bg-amber-50/50 hover:border-amber-400 ring-1 ring-amber-300"
-                              : "border-stone-200/90 bg-paper hover:border-botanical-600"
-                        }`}
+            {/* 2b. Upcoming Follow-Ups (Tomorrow) */}
+            <Card className="rounded-2xl border border-stone-200/90 bg-[#FCFBF8] p-6 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200/70 pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700 border border-blue-200 shrink-0">
+                    <CalendarClock className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-serif text-base font-bold text-botanical-900">
+                        Upcoming Follow-Ups (Tomorrow)
+                      </h3>
+                      <Badge
+                        variant={upcomingFollowUps.length > 0 ? "default" : "secondary"}
+                        className="text-[10px] font-bold"
                       >
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {item.isOverdue ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                                <Clock className="h-3 w-3 text-rose-600" />
-                                Overdue ({timeFormatted})
-                              </span>
-                            ) : item.isDueNow ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
-                                <Clock className="h-3 w-3 text-amber-700" />
-                                Due Now ({timeFormatted})
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage-100 text-botanical-900 border border-sage-300">
-                                <CalendarClock className="h-3 w-3 text-botanical-700" />
-                                Today at {timeFormatted}
-                              </span>
-                            )}
+                        {upcomingFollowUps.length} Scheduled
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-stone-500">
+                      Appointments and follow-up calls scheduled for tomorrow.
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-                            <Badge
-                              variant="sage"
-                              className="text-[10px] px-2 py-0"
-                            >
-                              {lead.source}
-                            </Badge>
+              {upcomingFollowUps.length === 0 ? (
+                <div className="p-6 text-center space-y-1.5">
+                  <h4 className="font-serif font-bold text-sm text-botanical-900">
+                    No follow-ups scheduled for tomorrow
+                  </h4>
+                  <p className="text-xs text-stone-500">
+                    Leads scheduled for tomorrow will appear here automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {upcomingFollowUps.map((item, idx) =>
+                    renderFollowUpItem(item, idx, "upcoming"),
+                  )}
+                </div>
+              )}
+            </Card>
 
-                            {lead.notes && lead.notes.length > 0 && (
-                              <span className="text-[10px] text-stone-500 font-medium">
-                                • {lead.notes.length} touchpoints
-                                logged
-                              </span>
-                            )}
-                          </div>
+            {/* 2c. Yesterday's & Unresolved Overdue Follow-Ups */}
+            <Card className="rounded-2xl border border-stone-200/90 bg-[#FCFBF8] p-6 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200/70 pb-3.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
+                    <Clock className="h-4.5 w-4.5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-serif text-base font-bold text-botanical-900">
+                        Yesterday&apos;s &amp; Overdue Follow-Ups
+                      </h3>
+                      <Badge
+                        variant={yesterdayFollowUps.length > 0 ? "terracotta" : "secondary"}
+                        className="text-[10px] font-bold"
+                      >
+                        {yesterdayFollowUps.length} Unresolved
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-stone-500">
+                      Yesterday&apos;s follow-ups and older overdue appointments not yet resolved.
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-                          <div className="flex items-center gap-2 pt-0.5">
-                            <h4 className="font-semibold text-sm text-botanical-900 group-hover:text-botanical-700 truncate">
-                              {lead.name}
-                            </h4>
-                            {!lead.website && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-terracotta-100 px-2 py-0.2 text-[9px] font-bold text-terracotta-800 border border-terracotta-200 shrink-0">
-                                <Target className="h-2.5 w-2.5" /> No
-                                Website
-                              </span>
-                            )}
-                          </div>
-
-                          {lead.address && (
-                            <p className="text-[11px] text-stone-400 truncate">
-                              {lead.address}
-                            </p>
-                          )}
-
-                          {item.lastCallNote && (
-                            <div className="rounded-lg bg-oatmeal-100/70 border border-stone-200/60 p-2 text-xs text-stone-600 flex items-start gap-1.5 mt-1">
-                              <span className="font-semibold text-botanical-900 shrink-0">
-                                Last note:
-                              </span>
-                              <span className="italic line-clamp-1 text-stone-700">
-                                &quot;{item.lastCallNote.content}
-                                &quot;
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-stone-100">
-                          {lead.phone ? (
-                            <div className="flex items-center gap-1.5">
-                              <a
-                                href={`tel:${lead.phone}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-botanical-700 bg-botanical-800 text-paper hover:bg-botanical-900 text-xs font-bold transition-all shadow-2xs"
-                              >
-                                <PhoneCall className="h-3.5 w-3.5 text-sage-200" />
-                                <span>{lead.phone}</span>
-                              </a>
-                              <button
-                                type="button"
-                                onClick={(e) =>
-                                  handleCopyPhone(e, lead.phone)
-                                }
-                                className="h-8 w-8 rounded-xl border border-stone-200 bg-paper hover:bg-stone-50 flex items-center justify-center text-stone-500 hover:text-stone-700 transition-colors cursor-pointer"
-                                title="Copy phone number"
-                              >
-                                {copiedPhone === lead.phone ? (
-                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                ) : (
-                                  <Copy className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-xs italic text-stone-400">
-                              No direct phone
-                            </span>
-                          )}
-
-                          <Button
-                            size="sm"
-                            onClick={(e) =>
-                              handleOpenPipelineModal(e, lead)
-                            }
-                            className="text-xs h-8 bg-paper hover:bg-stone-100 text-botanical-900 border border-stone-300 font-semibold gap-1.5 cursor-pointer shadow-2xs rounded-xl"
-                          >
-                            <PhoneForwarded className="h-3.5 w-3.5 text-terracotta-600" />
-                            <span>Log Call Outcome</span>
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
+              {yesterdayFollowUps.length === 0 ? (
+                <div className="p-6 text-center space-y-1.5">
+                  <h4 className="font-serif font-bold text-sm text-botanical-900">
+                    Zero overdue follow-ups!
+                  </h4>
+                  <p className="text-xs text-stone-500">
+                    All yesterday&apos;s and earlier follow-up calls have been resolved.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {yesterdayFollowUps.map((item, idx) =>
+                    renderFollowUpItem(item, idx, "yesterday"),
+                  )}
                 </div>
               )}
             </Card>
@@ -736,17 +855,53 @@ export default function ModeratorDashboard({
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/leads?status=uncontacted")}
-              className="text-xs h-8 text-botanical-800 border-stone-200 rounded-xl cursor-pointer"
-            >
-              <span>
-                View Full Uncontacted Pool ({stageStats.uncontacted})
-              </span>
-              <ChevronRight className="h-3 w-3 ml-1" />
-            </Button>
+            <div className="flex items-center gap-2">
+              {hotProspects.length > PROSPECTS_PER_SLIDE && (
+                <div className="flex items-center gap-1.5 mr-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSlideDirection(-1);
+                      setProspectSlide((prev) =>
+                        prev > 0 ? prev - 1 : totalProspectSlides - 1,
+                      );
+                    }}
+                    className="h-8 w-8 rounded-xl border border-stone-200 bg-paper hover:bg-stone-100 flex items-center justify-center text-botanical-800 cursor-pointer transition-colors"
+                    title="Previous prospects"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="text-[11px] font-semibold text-stone-500 min-w-[36px] text-center">
+                    {safeProspectSlide + 1} / {totalProspectSlides}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSlideDirection(1);
+                      setProspectSlide((prev) =>
+                        prev < totalProspectSlides - 1 ? prev + 1 : 0,
+                      );
+                    }}
+                    className="h-8 w-8 rounded-xl border border-stone-200 bg-paper hover:bg-stone-100 flex items-center justify-center text-botanical-800 cursor-pointer transition-colors"
+                    title="Next prospects"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/leads?status=uncontacted")}
+                className="text-xs h-8 text-botanical-800 border-stone-200 rounded-xl cursor-pointer"
+              >
+                <span>
+                  View Full Uncontacted Pool ({stageStats.uncontacted})
+                </span>
+                <ChevronRight className="h-3 w-3 ml-1" />
+              </Button>
+            </div>
           </div>
 
           {hotProspects.length === 0 ? (
@@ -755,8 +910,18 @@ export default function ModeratorDashboard({
               in queue. Extract new leads using the Chrome extension!
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {hotProspects.map((lead, idx) => (
+            <div className="overflow-hidden">
+              <AnimatePresence mode="wait" custom={slideDirection}>
+                <motion.div
+                  key={safeProspectSlide}
+                  custom={slideDirection}
+                  initial={{ opacity: 0, x: slideDirection * 36 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: slideDirection * -36 }}
+                  transition={{ duration: 0.22, ease: "easeInOut" }}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
+                >
+                  {visibleProspects.map((lead, idx) => (
                 <div
                   key={lead.leadId || idx}
                   onClick={() => handleSelectLead(lead)}
@@ -831,6 +996,8 @@ export default function ModeratorDashboard({
                   </div>
                 </div>
               ))}
+                </motion.div>
+              </AnimatePresence>
             </div>
           )}
         </Card>

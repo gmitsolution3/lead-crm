@@ -21,3 +21,16 @@ export function isStatusTransitionAllowed(
   if (!allowed) return true;
   return allowed.includes(targetStatus as LeadStatus);
 }
+
+export const NOTE_REQUIRED_STATUSES: LeadStatus[] = [
+  "called",
+  "call_later",
+  "interested",
+  "not_interested",
+  "converted",
+];
+
+export function isNoteRequiredForStatus(status?: LeadStatus | string): boolean {
+  if (!status) return false;
+  return NOTE_REQUIRED_STATUSES.includes(status as LeadStatus);
+}

@@ -3,8 +3,8 @@
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
 import { LeadFormModal } from "@/components/features/leads/LeadFormModal";
 import { ExtensionSearchModal } from "@/components/features/leads/ExtensionSearchModal";
-import { LeadNotesModal } from "@/components/features/leads/LeadNotesModal";
 import { LeadPipelineModal } from "@/components/features/leads/LeadPipelineModal";
+import { LeadStatusModal } from "@/components/features/leads/LeadStatusModal";
 import { LeadTableSkeletonRows } from "@/components/features/leads/LeadTableSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -292,6 +292,8 @@ export default function LeadsDashboard({
   const [sortBy, setSortBy] = useState<string>(initialSortBy);
   const [page, setPage] = useState<number>(initialPage);
   const [limit, setLimit] = useState<number>(initialLimit);
+  const [statusModalLead, setStatusModalLead] = useState<Lead | null>(null);
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
 
   // Debounce search input
   useEffect(() => {
@@ -568,10 +570,9 @@ export default function LeadsDashboard({
     useState<Lead | null>(null);
   const [isPipelineModalOpen, setIsPipelineModalOpen] =
     useState(false);
-
-  const [selectedLeadForNotes, setSelectedLeadForNotes] =
-    useState<Lead | null>(null);
-  const [isNotesModalOpen, setIsNotesModalOpen] = useState(false);
+  const [pipelineDefaultTab, setPipelineDefaultTab] = useState<
+    "pipeline" | "notes"
+  >("pipeline");
 
   // Delete lead state & mutation
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
@@ -606,12 +607,8 @@ export default function LeadsDashboard({
 
   const handleOpenPipeline = (lead: Lead) => {
     setSelectedLeadForPipeline(lead);
+    setPipelineDefaultTab("pipeline");
     setIsPipelineModalOpen(true);
-  };
-
-  const handleOpenNotes = (lead: Lead) => {
-    setSelectedLeadForNotes(lead);
-    setIsNotesModalOpen(true);
   };
 
   const handleConfirmDeleteLead = async () => {
@@ -1291,198 +1288,17 @@ export default function LeadsDashboard({
                         className="px-4 py-3.5"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <button
-                                type="button"
-                                className="outline-none cursor-pointer focus:ring-1 focus:ring-botanical-500 rounded-full"
-                              >
-                                {getStatusBadge(lead.status)}
-                              </button>
-                            }
-                          />
-                          <DropdownMenuContent
-                            align="start"
-                            className="w-52 p-1"
-                          >
-                            <DropdownMenuItem
-                              disabled={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "uncontacted",
-                                )
-                              }
-                              onClick={() =>
-                                handleQuickStatusChange(
-                                  lead.leadId,
-                                  "uncontacted",
-                                )
-                              }
-                              className={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "uncontacted",
-                                )
-                                  ? "opacity-40 cursor-not-allowed text-stone-400 gap-2 text-xs"
-                                  : "gap-2 cursor-pointer text-xs"
-                              }
-                            >
-                              <CircleDot className="h-3.5 w-3.5 text-stone-500 shrink-0" />
-                              <span>Uncontacted (New)</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "called",
-                                )
-                              }
-                              onClick={() =>
-                                handleQuickStatusChange(
-                                  lead.leadId,
-                                  "called",
-                                )
-                              }
-                              className={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "called",
-                                )
-                                  ? "opacity-40 cursor-not-allowed text-stone-400 gap-2 text-xs"
-                                  : "gap-2 cursor-pointer text-xs"
-                              }
-                            >
-                              <PhoneCall className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                              <span>Called (Attempted)</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "call_later",
-                                )
-                              }
-                              onClick={() =>
-                                handleQuickStatusChange(
-                                  lead.leadId,
-                                  "call_later",
-                                )
-                              }
-                              className={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "call_later",
-                                )
-                                  ? "opacity-40 cursor-not-allowed text-stone-400 gap-2 text-xs"
-                                  : "gap-2 cursor-pointer text-xs"
-                              }
-                            >
-                              <Clock className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                              <span>Call Later</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "interested",
-                                )
-                              }
-                              onClick={() =>
-                                handleQuickStatusChange(
-                                  lead.leadId,
-                                  "interested",
-                                )
-                              }
-                              className={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "interested",
-                                )
-                                  ? "opacity-40 cursor-not-allowed text-stone-400 gap-2 text-xs"
-                                  : "gap-2 cursor-pointer text-xs"
-                              }
-                            >
-                              <Flame className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                              <span>Interested (Hot)</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "not_interested",
-                                )
-                              }
-                              onClick={() =>
-                                handleQuickStatusChange(
-                                  lead.leadId,
-                                  "not_interested",
-                                )
-                              }
-                              className={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "not_interested",
-                                )
-                                  ? "opacity-40 cursor-not-allowed text-stone-400 gap-2 text-xs"
-                                  : "gap-2 cursor-pointer text-xs"
-                              }
-                            >
-                              <UserX className="h-3.5 w-3.5 text-stone-500 shrink-0" />
-                              <span>Not Interested</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "converted",
-                                )
-                              }
-                              onClick={() =>
-                                handleQuickStatusChange(
-                                  lead.leadId,
-                                  "converted",
-                                )
-                              }
-                              className={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "converted",
-                                )
-                                  ? "opacity-40 cursor-not-allowed text-stone-400 gap-2 text-xs"
-                                  : "gap-2 cursor-pointer text-xs"
-                              }
-                            >
-                              <Trophy className="h-3.5 w-3.5 text-teal-600 shrink-0" />
-                              <span>Converted (Won)</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "invalid",
-                                )
-                              }
-                              onClick={() =>
-                                handleQuickStatusChange(
-                                  lead.leadId,
-                                  "invalid",
-                                )
-                              }
-                              className={
-                                !isStatusTransitionAllowed(
-                                  lead.status,
-                                  "invalid",
-                                )
-                                  ? "opacity-40 cursor-not-allowed text-stone-400 gap-2 text-xs"
-                                  : "gap-2 cursor-pointer text-xs"
-                              }
-                            >
-                              <Ban className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
-                              <span>Invalid / Dead</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStatusModalLead(lead);
+                            setIsStatusModalOpen(true);
+                          }}
+                          title="Click to update status"
+                          className="outline-none cursor-pointer focus:ring-1 focus:ring-botanical-500 rounded-full hover:opacity-85 transition-opacity"
+                        >
+                          {getStatusBadge(lead.status)}
+                        </button>
                       </TableCell>
 
                       {/* Contact Stack (Email / Phone) */}
@@ -1954,16 +1770,6 @@ export default function LeadsDashboard({
                               <Target className="h-3.5 w-3.5 text-botanical-700" />
                               <span>Update Pipeline & Status</span>
                             </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleOpenNotes(lead)}
-                              className="gap-2 cursor-pointer"
-                            >
-                              <MessageSquare className="h-3.5 w-3.5 text-stone-600" />
-                              <span>
-                                Activity & Notes (
-                                {lead.notes?.length || 0})
-                              </span>
-                            </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               onClick={() => {
@@ -2017,26 +1823,16 @@ export default function LeadsDashboard({
         }}
       />
 
-      {/* Lead Pipeline & Qualification Modal */}
+      {/* Lead Pipeline, Qualification & Activity Notes Modal */}
       <LeadPipelineModal
         lead={selectedLeadForPipeline}
         isOpen={isPipelineModalOpen}
+        defaultTab={pipelineDefaultTab}
         onClose={() => setIsPipelineModalOpen(false)}
         onLeadUpdated={(updated) => {
           setSelectedLeadForPipeline(updated);
           refetchLeads();
           refetchGroup();
-        }}
-      />
-
-      {/* Lead Activity & Notes Modal */}
-      <LeadNotesModal
-        lead={selectedLeadForNotes}
-        isOpen={isNotesModalOpen}
-        onClose={() => setIsNotesModalOpen(false)}
-        onLeadUpdated={(updated) => {
-          setSelectedLeadForNotes(updated);
-          refetchLeads();
         }}
       />
 
@@ -2091,6 +1887,23 @@ export default function LeadsDashboard({
         isOpen={isExtractModalOpen}
         onClose={() => setIsExtractModalOpen(false)}
         initialQuery={groupQuery || ""}
+      />
+
+      {/* Quick Status Update Modal */}
+      <LeadStatusModal
+        lead={statusModalLead}
+        isOpen={isStatusModalOpen}
+        onClose={() => {
+          setIsStatusModalOpen(false);
+          setStatusModalLead(null);
+        }}
+        onStatusUpdated={(updated) => {
+          refetchLeads();
+          setSyncFeedback(
+            `Status updated to "${(updated.status || "uncontacted").replace("_", " ")}"`,
+          );
+          setTimeout(() => setSyncFeedback(null), 2500);
+        }}
       />
     </div>
   );
