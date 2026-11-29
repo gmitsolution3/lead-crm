@@ -1,6 +1,8 @@
 "use client";
 
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
+import { LeadsHeader } from "@/components/features/leads/LeadsHeader";
+import { LeadsFilters } from "@/components/features/leads/LeadsFilters";
 import { LeadFormModal } from "@/components/features/leads/LeadFormModal";
 import { ExtensionSearchModal } from "@/components/features/leads/ExtensionSearchModal";
 import { LeadPipelineModal } from "@/components/features/leads/LeadPipelineModal";
@@ -734,124 +736,20 @@ export default function LeadsDashboard({
         )}
       </AnimatePresence>
 
-      {/* Navigation & Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 pt-1">
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/leads")}
-            className="-ml-2 mb-2 text-xs text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/60 gap-1.5 cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back to Lead Directory</span>
-          </Button>
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Search Group Dataset
-            </span>
-            <Badge variant="sage" className="text-[10px]">
-              {totalLeadsCount}{" "}
-              {totalLeadsCount === 1 ? "lead" : "leads"}
-            </Badge>
-            {potentialCount > 0 && (
-              <Badge
-                variant="terracotta"
-                className="text-[10px] gap-1 font-semibold bg-terracotta-100 text-terracotta-800 border-terracotta-200"
-                title={`${potentialCount} businesses in this group without a website`}
-              >
-                <Target className="h-2.5 w-2.5 text-terracotta-600" />
-                {potentialCount} Potential{" "}
-                {potentialCount === 1 ? "Client" : "Clients"} (No
-                Website)
-              </Badge>
-            )}
-            {meta.interestedCount !== undefined &&
-              meta.interestedCount > 0 && (
-                <Badge
-                  variant="default"
-                  className="text-[10px] gap-1 font-semibold bg-emerald-100 text-emerald-800 border-emerald-300"
-                >
-                  🔥 {meta.interestedCount} Interested
-                </Badge>
-              )}
-            {meta.overdueCount !== undefined &&
-              meta.overdueCount > 0 && (
-                <Badge
-                  variant="terracotta"
-                  className="text-[10px] gap-1 font-semibold bg-rose-100 text-rose-800 border-rose-300 animate-pulse"
-                >
-                  ⚠️ {meta.overdueCount} Overdue Follow-up
-                </Badge>
-              )}
-            {meta.convertedCount !== undefined &&
-              meta.convertedCount > 0 && (
-                <Badge
-                  variant="default"
-                  className="text-[10px] gap-1 font-semibold bg-green-100 text-green-900 border-green-300"
-                >
-                  🎉 {meta.convertedCount} Converted
-                </Badge>
-              )}
-            {group?.groupId && (
-              <span className="text-xs text-stone-400 bg-oatmeal-200/70 px-2 py-0.5 rounded-md">
-                {group.groupId}
-              </span>
-            )}
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-botanical-900">
-            &ldquo;{groupQuery}&rdquo;
-          </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Extracted leads collected under this search query from
-            your browser extension.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsExtractModalOpen(true)}
-            className="text-xs h-9 text-botanical-800 border-stone-300 hover:border-botanical-600 gap-1.5 cursor-pointer rounded-xl bg-paper"
-            title="Launch search extraction for this query in Chrome extension"
-          >
-            <ScanSearch className="h-3.5 w-3.5 text-terracotta-600" />
-            <span>Extract More Leads</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsDeleteGroupModalOpen(true)}
-            className="text-xs h-9 text-rose-700 hover:text-rose-800 hover:bg-rose-50 border-rose-200/90 gap-1.5 cursor-pointer rounded-xl"
-            title="Delete this search group and all its leads"
-          >
-            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-            <span>Delete Group</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            disabled={totalLeadsCount === 0}
-            className="text-xs h-9 text-botanical-800 border-stone-300 gap-1.5 cursor-pointer rounded-xl disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5 text-sage-600" />
-            <span>Export Group CSV</span>
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={() => setIsAddLeadOpen(true)}
-            className="text-xs h-9 bg-botanical-800 hover:bg-botanical-900 text-white gap-1.5 cursor-pointer rounded-xl shadow-xs font-semibold"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Lead</span>
-          </Button>
-        </div>
-      </div>
+      <LeadsHeader
+        groupQuery={groupQuery}
+        groupId={group?.groupId}
+        totalLeadsCount={totalLeadsCount}
+        potentialCount={potentialCount}
+        interestedCount={meta.interestedCount}
+        overdueCount={meta.overdueCount}
+        convertedCount={meta.convertedCount}
+        onBack={() => router.push("/leads")}
+        onExtractMore={() => setIsExtractModalOpen(true)}
+        onDeleteGroup={() => setIsDeleteGroupModalOpen(true)}
+        onExportCSV={handleExportCSV}
+        onAddLead={() => setIsAddLeadOpen(true)}
+      />
 
       {/* Leads Table Controls & Content */}
       <div className="space-y-4">
