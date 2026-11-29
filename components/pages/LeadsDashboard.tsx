@@ -1176,29 +1176,29 @@ export default function LeadsDashboard({
 
         {/* Warm-toned Zebra Striped Table Card */}
         <div className="rounded-2xl border border-stone-200/90 bg-[#FCFBF8] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-x-auto scrollbar-thin scrollbar-thumb-stone-300 scrollbar-track-stone-100">
-          <Table>
+          <Table className="min-w-[920px] lg:min-w-0 lg:w-full lg:table-fixed">
             <TableHeader>
               <TableRow className="border-b border-stone-200 bg-oatmeal-200/60 hover:bg-oatmeal-200/60">
-                <TableHead className="min-w-[220px] h-12 px-4 py-3.5 text-xs font-semibold uppercase tracking-wider text-stone-600">
+                <TableHead className="lg:w-[23%] h-11 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
                   Lead / Business
                 </TableHead>
-                <TableHead className="w-[130px] h-12 px-4 py-3.5 text-xs font-semibold uppercase tracking-wider text-stone-600">
+                <TableHead className="lg:w-[13%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
                   Status
                 </TableHead>
-                <TableHead className="min-w-[170px] h-12 px-4 py-3.5 text-xs font-semibold uppercase tracking-wider text-stone-600">
+                <TableHead className="lg:w-[16%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
                   Contact Coordinates
                 </TableHead>
-                <TableHead className="min-w-[160px] h-12 px-4 py-3.5 text-xs font-semibold uppercase tracking-wider text-stone-600">
-                  Priority & Follow-Up
+                <TableHead className="lg:w-[16%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
+                  Priority &amp; Follow-Up
                 </TableHead>
-                <TableHead className="w-[130px] h-12 px-4 py-3.5 text-xs font-semibold uppercase tracking-wider text-stone-600">
+                <TableHead className="lg:w-[12%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
                   Dealt By
                 </TableHead>
-                <TableHead className="min-w-[150px] h-12 px-4 py-3.5 text-xs font-semibold uppercase tracking-wider text-stone-600">
-                  Website / Opportunity
+                <TableHead className="lg:w-[14%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
+                  Website / Opp
                 </TableHead>
-                <TableHead className="w-[60px] h-12 px-4 py-3.5 text-xs font-semibold uppercase tracking-wider text-stone-600 text-center">
-                  Actions
+                <TableHead className="lg:w-[6%] h-11 px-2 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600 text-center">
+                  Act
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -1255,10 +1255,10 @@ export default function LeadsDashboard({
                       } hover:bg-sage-100/50`}
                     >
                       {/* Name & Source Column */}
-                      <TableCell className="px-4 py-3.5 font-medium">
-                        <div className="flex items-center gap-3">
+                      <TableCell className="px-3 py-3 font-medium overflow-hidden">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <div
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-sm shadow-sm ${
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-bold text-xs shadow-sm ${
                               !lead.website
                                 ? "bg-terracotta-100 text-terracotta-900 border border-terracotta-200"
                                 : "bg-sage-200/80 text-botanical-900"
@@ -1266,18 +1266,26 @@ export default function LeadsDashboard({
                           >
                             {lead.name.charAt(0)}
                           </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-botanical-900 truncate hover:text-botanical-700 transition-colors">
+                          <div className="min-w-0 flex-1">
+                            <p
+                              title={lead.name}
+                              className="font-semibold text-xs text-botanical-900 truncate max-w-[155px] hover:text-botanical-700 transition-colors"
+                            >
                               {lead.name}
                             </p>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              <span className="text-[11px] text-stone-400 truncate max-w-[140px]">
+                            <div className="flex items-center gap-1 mt-0.5 min-w-0">
+                              <span
+                                title={lead.address || "No address"}
+                                className="text-[10px] text-stone-400 truncate min-w-0 flex-1"
+                              >
                                 {lead.address || "No address"}
                               </span>
-                              <span className="text-stone-300">
+                              <span className="text-stone-300 shrink-0">
                                 •
                               </span>
-                              {getSourceBadge(lead.source)}
+                              <span className="shrink-0">
+                                {getSourceBadge(lead.source)}
+                              </span>
                             </div>
                           </div>
                         </div>
