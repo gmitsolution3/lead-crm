@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import {
   ArrowLeft,
   Award,
@@ -11,6 +12,7 @@ import {
   Clock,
   DollarSign,
   Flame,
+  HelpCircle,
   Loader2,
   Mail,
   Phone,
@@ -19,6 +21,7 @@ import {
   TrendingUp,
   Trophy,
   UserX,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,6 +53,7 @@ export default function ModeratorPerformanceDashboard({
   const [timeframe, setTimeframe] = useState<Timeframe>("7d");
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
 
   const { data: response, isLoading, refetch } = useFetch<any>(
     `/dashboard/admin/moderator/${userId}`,
@@ -150,6 +154,15 @@ export default function ModeratorPerformanceDashboard({
                   <Award className="h-3 w-3" />
                   {ratingBadge.label}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setIsRatingModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-paper hover:bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-stone-600 hover:text-botanical-900 cursor-pointer transition-colors"
+                  title="See how this performance rating is calculated"
+                >
+                  <HelpCircle className="h-3 w-3" />
+                  <span>Why this rating?</span>
+                </button>
               </div>
               <p className="text-xs text-stone-500 flex flex-wrap items-center gap-2 mt-0.5">
                 <span>{moderator.email || "No email"}</span>
@@ -523,6 +536,227 @@ export default function ModeratorPerformanceDashboard({
         onClose={() => setIsSheetOpen(false)}
         onLeadUpdated={() => refetch()}
       />
+
+      {/* Performance Calculation & Breakdown Modal */}
+      <DialogPrimitive.Root
+        open={isRatingModalOpen}
+        onOpenChange={(open) => setIsRatingModalOpen(open)}
+      >
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-[2px]" />
+          <DialogPrimitive.Popup className="fixed left-1/2 top-1/2 z-50 w-[94vw] max-w-xl max-h-[88vh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-stone-200 bg-[#FCFBF8] p-6 shadow-2xl outline-none space-y-5">
+            <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3.5">
+              <div>
+                <DialogPrimitive.Title className="font-serif text-lg font-bold text-botanical-900 flex items-center gap-2">
+                  <Award className="h-4.5 w-4.5 text-botanical-700" />
+                  <span>Performance Calculation &amp; Breakdown</span>
+                </DialogPrimitive.Title>
+                <DialogPrimitive.Description className="text-xs text-stone-500 mt-0.5">
+                  How {moderator.name}&apos;s rating is calculated for{" "}
+                  <strong className="text-stone-700">
+                    {TIMEFRAME_OPTIONS.find((t) => t.value === timeframe)?.label || timeframe}
+                  </strong>
+                  .
+                </DialogPrimitive.Description>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRatingModalOpen(false)}
+                className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Section 1: Calculation Factors & Rules */}
+            <div className="rounded-xl border border-stone-200/90 bg-paper p-4 space-y-2.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-botanical-900">
+                1. Factors Used to Calculate Performance
+              </h4>
+              <p className="text-xs text-stone-600 leading-relaxed">
+                Performance is measured by{" "}
+                <strong className="text-botanical-900">
+                  Meaningful Lead Interactions ÷ Active Period Target
+                </strong>
+                . Only reached outcomes (<em>Call Later</em>, <em>Interested</em>,{" "}
+                <em>Converted</em>, <em>Not Interested</em>) count as meaningful
+                interactions. Unanswered <em>Called</em> attempts and{" "}
+                <em>Bad Leads</em> are excluded from target fulfillment, and days
+                before the moderator joined are excluded from the target.
+              </p>
+              <div className="grid grid-cols-3 gap-2 pt-1 text-center text-[11px]">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2">
+                  <div className="font-bold text-emerald-900">Good</div>
+                  <div className="text-emerald-700">≥ 85% of target</div>
+                </div>
+                <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2">
+                  <div className="font-bold text-amber-900">Average</div>
+                  <div className="text-amber-700">50% – 84% of target</div>
+                </div>
+                <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-2">
+                  <div className="font-bold text-rose-900">Below Average</div>
+                  <div className="text-rose-700">&lt; 50% of target</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 2: Facts & Numbers for This Moderator */}
+            {(() => {
+              const totalTarget = periodSummary.totalPeriodTarget || 0;
+              const totalMeaningful = periodSummary.totalMeaningful || 0;
+              const completion = periodSummary.targetCompletionRate || 0;
+              const shortfall = Math.max(0, totalTarget - totalMeaningful);
+              const neededForAverage = Math.max(
+                0,
+                Math.ceil(totalTarget * 0.5) - totalMeaningful,
+              );
+              const neededForGood = Math.max(
+                0,
+                Math.ceil(totalTarget * 0.85) - totalMeaningful,
+              );
+
+              return (
+                <>
+                  <div className="rounded-xl border border-stone-200/90 bg-paper p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-botanical-900">
+                        2. Why {moderator.name} Got &ldquo;{ratingBadge.label}&rdquo;
+                      </h4>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${ratingBadge.className}`}
+                      >
+                        {completion}%
+                      </span>
+                    </div>
+                    <ul className="text-xs text-stone-700 space-y-1.5 list-disc pl-4 leading-relaxed">
+                      <li>
+                        <strong>Target Fulfillment:</strong> Completed{" "}
+                        <strong>{totalMeaningful}</strong> out of{" "}
+                        <strong>{totalTarget}</strong> active-period meaningful
+                        interactions (<strong>{completion}%</strong>
+                        {shortfall > 0
+                          ? ` — ${shortfall} interactions below target`
+                          : " — full target achieved"}
+                        ).
+                      </li>
+                      <li>
+                        <strong>Consistency:</strong> Met the quota on{" "}
+                        <strong>
+                          {periodSummary.daysTargetMet} of{" "}
+                          {periodSummary.totalActiveBuckets}
+                        </strong>{" "}
+                        active {timeframe === "3m" ? "weeks" : timeframe === "6m" || timeframe === "1y" ? "months" : "days"}.
+                      </li>
+                      <li>
+                        <strong>Dial Effort &amp; Reach Rate:</strong> Placed{" "}
+                        <strong>{periodSummary.totalAttempts}</strong> dial
+                        attempts with a{" "}
+                        <strong>{periodSummary.reachRate}%</strong> meaningful
+                        reach rate ({outcome.called} unanswered, {outcome.invalid}{" "}
+                        bad leads).
+                      </li>
+                      <li>
+                        <strong>Pipeline &amp; Follow-Up Health:</strong>{" "}
+                        {outcome.interested} interested, {outcome.callLater}{" "}
+                        follow-ups set, {outcome.converted} converted ($
+                        {(outcome.wonDealValue || 0).toLocaleString()}), and{" "}
+                        <strong
+                          className={
+                            outcome.overdueFollowUps > 0 ? "text-rose-700" : ""
+                          }
+                        >
+                          {outcome.overdueFollowUps} unresolved overdue
+                          follow-up{outcome.overdueFollowUps === 1 ? "" : "s"}
+                        </strong>
+                        .
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Section 3: What Needs To Be Done */}
+                  <div className="rounded-xl border border-botanical-200 bg-botanical-50/60 p-4 space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-botanical-900">
+                      3. What Needs To Be Done
+                    </h4>
+                    <ul className="text-xs text-stone-700 space-y-1.5 list-disc pl-4 leading-relaxed">
+                      {rating === "below_average" && neededForAverage > 0 && (
+                        <li>
+                          Log <strong>{neededForAverage}</strong> more meaningful
+                          interaction{neededForAverage === 1 ? "" : "s"} in this
+                          period to reach <strong>Average (50%+)</strong>, or{" "}
+                          <strong>{neededForGood}</strong> more to reach{" "}
+                          <strong>Good (85%+)</strong>.
+                        </li>
+                      )}
+                      {rating === "average" && neededForGood > 0 && (
+                        <li>
+                          Log <strong>{neededForGood}</strong> more meaningful
+                          interaction{neededForGood === 1 ? "" : "s"} in this
+                          period to move up to <strong>Good (85%+)</strong>.
+                        </li>
+                      )}
+                      {rating === "good" && (
+                        <li>
+                          Maintain at least <strong>85%+</strong> daily target
+                          fulfillment and focus on converting the{" "}
+                          <strong>{outcome.interested}</strong> interested
+                          prospects.
+                        </li>
+                      )}
+                      {!today.isTargetMet && (
+                        <li>
+                          Today&apos;s quota is at{" "}
+                          <strong>
+                            {today.meaningfulContacts} / {today.target}
+                          </strong>{" "}
+                          — complete{" "}
+                          <strong>
+                            {Math.max(0, today.target - today.meaningfulContacts)}
+                          </strong>{" "}
+                          more meaningful interaction
+                          {today.target - today.meaningfulContacts === 1
+                            ? ""
+                            : "s"}{" "}
+                          today.
+                        </li>
+                      )}
+                      {outcome.overdueFollowUps > 0 && (
+                        <li>
+                          Resolve the{" "}
+                          <strong>{outcome.overdueFollowUps} overdue</strong>{" "}
+                          follow-up call
+                          {outcome.overdueFollowUps === 1 ? "" : "s"} first —
+                          callbacks have a much higher reach rate than cold dials.
+                        </li>
+                      )}
+                      {periodSummary.totalAttempts > 0 &&
+                        periodSummary.reachRate < 60 && (
+                          <li>
+                            Reach rate is currently{" "}
+                            <strong>{periodSummary.reachRate}%</strong> (
+                            {outcome.called} unanswered) — prioritize leads with
+                            verified numbers and call during peak hours.
+                          </li>
+                        )}
+                    </ul>
+                  </div>
+                </>
+              );
+            })()}
+
+            <div className="flex justify-end pt-2 border-t border-stone-200/80">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsRatingModalOpen(false)}
+                className="bg-botanical-700 hover:bg-botanical-800 text-paper text-xs h-9 px-5 rounded-xl cursor-pointer"
+              >
+                Got it
+              </Button>
+            </div>
+          </DialogPrimitive.Popup>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </div>
   );
 }
