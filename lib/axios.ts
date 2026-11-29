@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axios";
+import { authClient } from "./auth-client";
 
 const baseUrl =
   (process.env.NODE_ENV === "development"
@@ -18,9 +19,20 @@ export const apiClient: AxiosInstance = axios.create({
   withCredentials: true,
 });
 
-// Request interceptor
+// Request interceptor: attach Better Auth Bearer token + handle FormData
 apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  async (config: InternalAxiosRequestConfig) => {
+    if (typeof window !== "undefined") {
+      try {
+        const { data: session } = await authClient.getSession();
+        if (session?.session?.token) {
+          config.headers.Authorization = `Bearer ${session.session.token}`;
+        }
+      } catch {
+        // Proceed without Bearer header if session lookup fails
+      }
+    }
+
     // Handle FormData uploads properly so boundary is auto-generated
     if (typeof FormData !== "undefined" && config.data instanceof FormData) {
       if (config.headers) {
