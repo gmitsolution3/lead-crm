@@ -109,6 +109,7 @@ export default function ModeratorDashboard({
   const [pipelineLead, setPipelineLead] = useState<Lead | null>(null);
   const [isPipelineModalOpen, setIsPipelineModalOpen] =
     useState(false);
+  const [resolveFollowUpMode, setResolveFollowUpMode] = useState(false);
 
   // Copied phone toast feedback
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
@@ -141,9 +142,11 @@ export default function ModeratorDashboard({
   const handleOpenPipelineModal = (
     e: React.MouseEvent,
     lead: Lead,
+    resolve: boolean = false,
   ) => {
     e.stopPropagation();
     setPipelineLead(lead);
+    setResolveFollowUpMode(resolve);
     setIsPipelineModalOpen(true);
   };
 
@@ -283,14 +286,24 @@ export default function ModeratorDashboard({
             </span>
           )}
 
-          <Button
-            size="sm"
-            onClick={(e) => handleOpenPipelineModal(e, lead)}
-            className="text-xs h-8 bg-paper hover:bg-stone-100 text-botanical-900 border border-stone-300 font-semibold gap-1.5 cursor-pointer shadow-2xs rounded-xl"
-          >
-            <PhoneForwarded className="h-3.5 w-3.5 text-terracotta-600" />
-            <span>Log Call Outcome</span>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              onClick={(e) => handleOpenPipelineModal(e, lead, true)}
+              className="text-xs h-8 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold gap-1.5 cursor-pointer shadow-2xs rounded-xl"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>Resolve</span>
+            </Button>
+            <Button
+              size="sm"
+              onClick={(e) => handleOpenPipelineModal(e, lead, false)}
+              className="text-xs h-8 bg-paper hover:bg-stone-100 text-botanical-900 border border-stone-300 font-semibold gap-1.5 cursor-pointer shadow-2xs rounded-xl"
+            >
+              <PhoneForwarded className="h-3.5 w-3.5 text-terracotta-600" />
+              <span>Log Call</span>
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -1024,8 +1037,10 @@ export default function ModeratorDashboard({
       <LeadPipelineModal
         lead={pipelineLead}
         isOpen={isPipelineModalOpen}
+        resolveMode={resolveFollowUpMode}
         onClose={() => {
           setIsPipelineModalOpen(false);
+          setResolveFollowUpMode(false);
           setPipelineLead(null);
         }}
         onLeadUpdated={(updatedLead) => {

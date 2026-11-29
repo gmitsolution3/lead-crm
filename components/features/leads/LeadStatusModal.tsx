@@ -136,6 +136,9 @@ export function LeadStatusModal({
     const payload: Record<string, any> = {
       status,
       groupId: lead.groupId,
+      ...(lead.followUpDate && status !== "call_later"
+        ? { followUpDate: null }
+        : {}),
       updatedBy: session?.user
         ? {
             userId: session.user.id,

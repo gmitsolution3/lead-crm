@@ -62,6 +62,7 @@ interface LeadPipelineModalProps {
   onClose: () => void;
   onLeadUpdated?: (updatedLead: Lead) => void;
   defaultTab?: "pipeline" | "notes";
+  resolveMode?: boolean;
 }
 
 export function LeadPipelineModal({
@@ -70,6 +71,7 @@ export function LeadPipelineModal({
   onClose,
   onLeadUpdated,
   defaultTab = "pipeline",
+  resolveMode = false,
 }: LeadPipelineModalProps) {
   const { data: session } = useSession();
   const [activeTab, setActiveTab] = useState<"pipeline" | "notes">(defaultTab);
@@ -102,6 +104,7 @@ export function LeadPipelineModal({
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [dealValueInput, setDealValueInput] = useState<string>("");
   const [note, setNote] = useState<string>("");
+  const [hasEditedDate, setHasEditedDate] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [newNoteContent, setNewNoteContent] = useState("");
@@ -121,12 +124,13 @@ export function LeadPipelineModal({
       setNote("");
       setNewNoteContent("");
       setNoteError(null);
+      setHasEditedDate(false);
       setDealValueInput(
         lead.dealValue !== undefined && lead.dealValue !== null
           ? String(lead.dealValue)
           : ""
       );
-      if (lead.followUpDate) {
+      if (lead.followUpDate && !resolveMode) {
         const d = new Date(lead.followUpDate);
         setSelectedDate(d);
         const hh = String(d.getHours()).padStart(2, "0");
@@ -139,7 +143,7 @@ export function LeadPipelineModal({
       setIsCalendarOpen(false);
       setSubmitError(null);
     }
-  }, [lead, isOpen]);
+  }, [lead, isOpen, resolveMode]);
 
   if (!lead) return null;
 
@@ -158,6 +162,7 @@ export function LeadPipelineModal({
     targetDate.setDate(targetDate.getDate() + daysFromNow);
     const [h, m] = selectedTime.split(":").map(Number);
     targetDate.setHours(isNaN(h) ? 10 : h, isNaN(m) ? 0 : m, 0, 0);
+    setHasEditedDate(true);
     setSelectedDate(targetDate);
     setIsCalendarOpen(false);
   };
@@ -168,7 +173,8 @@ export function LeadPipelineModal({
 
     const currentStatus = (lead.status || "uncontacted") as LeadStatus;
     const requiresNote =
-      status !== currentStatus && isNoteRequiredForStatus(status);
+      resolveMode ||
+      (status !== currentStatus && isNoteRequiredForStatus(status));
 
     if (!isStatusTransitionAllowed(lead.status, status)) {
       setSubmitError(
@@ -179,7 +185,9 @@ export function LeadPipelineModal({
 
     if (requiresNote && !note.trim()) {
       setSubmitError(
-        `Please enter a note / reason before setting status to "${status.replace("_", " ")}".`
+        resolveMode
+          ? "Please enter a call/resolution note before resolving this follow-up."
+          : `Please enter a note / reason before setting status to "${status.replace("_", " ")}".`
       );
       return;
     }
@@ -375,7 +383,13 @@ export function LeadPipelineModal({
                 <Select
                   value={status}
                   onValueChange={(val) => {
-                    if (val) setStatus(val as LeadStatus);
+                    if (val) {
+                      const next = val as LeadStatus;
+                      setStatus(next);
+                      if (next !== "call_later" && !hasEditedDate) {
+                        setSelectedDate(undefined);
+                      }
+                    }
                   }}
                 >
                   <SelectTrigger className="w-full h-10 text-xs bg-paper border-stone-300">
@@ -450,11 +464,14 @@ export function LeadPipelineModal({
               </div>
 
               {/* Conditional Mandatory Activity / Reason Note */}
-              {status !== (lead.status || "uncontacted") &&
-                isNoteRequiredForStatus(status) && (
+              {(resolveMode ||
+                (status !== (lead.status || "uncontacted") &&
+                  isNoteRequiredForStatus(status))) && (
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-stone-700">
-                      Activity / Reason Note{" "}
+                      {resolveMode
+                        ? "Follow-Up Resolution Note"
+                        : "Activity / Reason Note"}{" "}
                       <span className="text-rose-600">*</span>
                     </Label>
                     <Textarea
@@ -463,8 +480,13 @@ export function LeadPipelineModal({
                         setNote(e.target.value);
                         if (submitError) setSubmitError(null);
                       }}
-                      placeholder={`Write why status is being set to "${status.replace("_", " ")}"...`}
+                      placeholder={
+                        resolveMode
+                          ? "Summarize the follow-up call outcome..."
+                          : `Write why status is being set to "${status.replace("_", " ")}"...`
+                      }
                       rows={3}
+                      autoFocus={resolveMode}
                       className="bg-paper border-stone-300 text-xs resize-none"
                     />
                   </div>
@@ -519,7 +541,10 @@ export function LeadPipelineModal({
                   {selectedDate && (
                     <button
                       type="button"
-                      onClick={() => setSelectedDate(undefined)}
+                      onClick={() => {
+                        setHasEditedDate(true);
+                        setSelectedDate(undefined);
+                      }}
                       className="text-[10px] text-stone-400 hover:text-stone-700 cursor-pointer"
                     >
                       Clear
@@ -570,6 +595,7 @@ export function LeadPipelineModal({
                           mode="single"
                           selected={selectedDate}
                           onSelect={(date) => {
+                            setHasEditedDate(true);
                             if (date) {
                               const [h, m] = selectedTime.split(":").map(Number);
                               const combined = new Date(date);
