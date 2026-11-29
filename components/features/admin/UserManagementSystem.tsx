@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -804,6 +805,14 @@ export function UserManagementSystem() {
                       {/* Action Dropdown & Quick Buttons */}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {isModerator && (
+                            <Link
+                              href={`/moderators/${user.id}`}
+                              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl border border-sage-300 bg-sage-50 hover:bg-sage-100 text-botanical-900 text-xs font-semibold transition-colors"
+                            >
+                              View KPI
+                            </Link>
+                          )}
                           {/* Quick Promotion button for pending users */}
                           {!isAdmin && !isModerator && !isBanned && (
                             <Button

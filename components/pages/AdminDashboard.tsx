@@ -730,7 +730,8 @@ export default function AdminDashboard({
               {moderatorLeaderboard.map((member: any) => (
                 <div
                   key={member.userId}
-                  className="rounded-xl border border-stone-200/90 bg-paper p-4 shadow-2xs space-y-3"
+                  onClick={() => router.push(`/moderators/${member.userId}`)}
+                  className="rounded-xl border border-stone-200/90 bg-paper p-4 shadow-2xs space-y-3 hover:border-botanical-600 hover:shadow-sm transition-all cursor-pointer group"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -738,7 +739,7 @@ export default function AdminDashboard({
                         {member.name ? member.name.charAt(0) : "M"}
                       </div>
                       <div>
-                        <h4 className="font-semibold text-xs text-botanical-900 truncate">
+                        <h4 className="font-semibold text-xs text-botanical-900 group-hover:text-botanical-700 truncate">
                           {member.name || "Moderator"}
                         </h4>
                         <p className="text-[11px] text-stone-400 truncate">
@@ -746,12 +747,9 @@ export default function AdminDashboard({
                         </p>
                       </div>
                     </div>
-                    <Badge
-                      variant="sage"
-                      className="text-[9px] uppercase font-bold"
-                    >
-                      {member.role}
-                    </Badge>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sage-100 px-2 py-0.5 text-[10px] font-bold text-botanical-800 group-hover:bg-botanical-700 group-hover:text-paper transition-colors">
+                      View KPI <ArrowRight className="h-2.5 w-2.5" />
+                    </span>
                   </div>
 
                   <div className="space-y-1.5 pt-1">
