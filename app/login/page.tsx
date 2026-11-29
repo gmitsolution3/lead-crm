@@ -84,6 +84,7 @@ function LoginForm() {
       const res = await signIn.email({
         email: data.email,
         password: data.password,
+        rememberMe: !!data.rememberMe,
       });
 
       if (res.error) {

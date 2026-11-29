@@ -5,17 +5,8 @@ import { LeadPipelineModal } from "@/components/features/leads/LeadPipelineModal
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useFetch } from "@/hooks";
 import { useSession } from "@/lib/auth-client";
-import { formatDate } from "@/lib/utils";
 import type { User } from "@/types";
 import { Lead } from "@/types";
 import { AnimatePresence, motion } from "framer-motion";
@@ -103,7 +94,6 @@ export default function ModeratorDashboard({
 
   const todayFollowUps: any[] = dashboardData?.todayFollowUps || [];
   const hotProspects: Lead[] = dashboardData?.hotProspects || [];
-  const recentLeads: Lead[] = dashboardData?.recentLeads || [];
 
   // Lead detail sheet state
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
@@ -844,162 +834,6 @@ export default function ModeratorDashboard({
             </div>
           )}
         </Card>
-      </div>
-
-      {/* Leads Table Preview (Top 5 Recent) */}
-      <div className="space-y-4 pt-4 border-t border-stone-200/80">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-serif text-xl font-bold text-botanical-900">
-              Recently Captured Leads
-            </h2>
-            <p className="text-xs text-stone-500">
-              Displaying the latest leads saved directly from the
-              Chrome extension.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/leads")}
-              className="text-xs h-8 text-botanical-800 border-stone-200 cursor-pointer"
-            >
-              View All in Leads Table ({totalLeads})
-            </Button>
-          </div>
-        </div>
-
-        {recentLeads.length === 0 ? (
-          <div className="rounded-2xl border border-stone-200 bg-[#FCFBF8] p-8 text-center text-xs text-stone-500">
-            No leads captured yet. Captured leads will appear here.
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-stone-200/90 bg-[#FCFBF8] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-stone-200 bg-oatmeal-200/60 hover:bg-oatmeal-200/60">
-                  <TableHead className="w-[260px]">
-                    Business Name
-                  </TableHead>
-                  <TableHead className="w-[200px]">
-                    Contact Info
-                  </TableHead>
-                  <TableHead className="w-[180px]">
-                    Website / Status
-                  </TableHead>
-                  <TableHead className="w-[120px]">Source</TableHead>
-                  <TableHead className="w-[90px] text-right">
-                    Added
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentLeads.map((lead: Lead, idx: number) => {
-                  const isEven = idx % 2 === 1;
-                  return (
-                    <TableRow
-                      key={lead.leadId || idx}
-                      onClick={() => handleSelectLead(lead)}
-                      className={`cursor-pointer transition-colors border-b border-stone-200/60 ${
-                        isEven ? "bg-oatmeal-100/40" : "bg-paper"
-                      } hover:bg-sage-100/50`}
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-bold text-xs ${
-                              !lead.website
-                                ? "bg-terracotta-100 text-terracotta-900 border border-terracotta-200"
-                                : "bg-sage-200/80 text-botanical-900"
-                            }`}
-                          >
-                            {lead.name.charAt(0)}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-botanical-900 truncate hover:text-botanical-700">
-                              {lead.name}
-                            </p>
-                            <p className="text-[11px] text-stone-400 truncate max-w-[200px]">
-                              {lead.address || "No address"}
-                            </p>
-                          </div>
-                        </div>
-                      </TableCell>
-
-                      <TableCell>
-                        <div className="flex flex-col space-y-0.5 text-xs">
-                          {lead.email ? (
-                            <div className="flex items-center gap-1.5 text-stone-700 truncate max-w-[180px]">
-                              <Mail className="h-3 w-3 text-sage-600 shrink-0" />
-                              <span className="truncate">
-                                {lead.email}
-                              </span>
-                            </div>
-                          ) : null}
-                          {lead.phone ? (
-                            <div className="flex items-center gap-1.5 text-stone-600 text-[11px] truncate">
-                              <Phone className="h-3 w-3 text-stone-400 shrink-0" />
-                              <span>{lead.phone}</span>
-                            </div>
-                          ) : null}
-                          {!lead.email && !lead.phone && (
-                            <span className="text-[11px] text-stone-400 italic">
-                              No contact info
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      <TableCell>
-                        {lead.website ? (
-                          <a
-                            href={
-                              lead.website.startsWith("http")
-                                ? lead.website
-                                : `https://${lead.website}`
-                            }
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-xs text-botanical-800 hover:text-botanical-600 hover:underline max-w-[150px] truncate"
-                          >
-                            <Globe className="h-3.5 w-3.5 text-sage-600 shrink-0" />
-                            <span className="truncate">
-                              {lead.website.replace(
-                                /^https?:\/\/(www\.)?/,
-                                "",
-                              )}
-                            </span>
-                            <ExternalLink className="h-2.5 w-2.5 text-stone-400 shrink-0" />
-                          </a>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-terracotta-100/90 border border-terracotta-300/80 px-2 py-0.5 text-[10px] font-semibold text-terracotta-800">
-                            <Target className="h-2.5 w-2.5 text-terracotta-600 shrink-0" />
-                            Potential Client
-                          </span>
-                        )}
-                      </TableCell>
-
-                      <TableCell>
-                        <Badge
-                          variant="sage"
-                          className="rounded-full px-2 py-0.5 text-[10px] font-medium"
-                        >
-                          {lead.source}
-                        </Badge>
-                      </TableCell>
-
-                      <TableCell className="text-right text-xs text-stone-400">
-                        {formatDate(lead.createdAt)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        )}
       </div>
 
       {/* Lead Detail Sheet */}
