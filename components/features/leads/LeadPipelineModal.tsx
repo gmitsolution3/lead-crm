@@ -105,6 +105,7 @@ export function LeadPipelineModal({
   const [dealValueInput, setDealValueInput] = useState<string>("");
   const [note, setNote] = useState<string>("");
   const [hasEditedDate, setHasEditedDate] = useState(false);
+  const [isResolvingFollowUp, setIsResolvingFollowUp] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [newNoteContent, setNewNoteContent] = useState("");
@@ -125,6 +126,7 @@ export function LeadPipelineModal({
       setNewNoteContent("");
       setNoteError(null);
       setHasEditedDate(false);
+      setIsResolvingFollowUp(resolveMode);
       setDealValueInput(
         lead.dealValue !== undefined && lead.dealValue !== null
           ? String(lead.dealValue)
@@ -174,6 +176,7 @@ export function LeadPipelineModal({
     const currentStatus = (lead.status || "uncontacted") as LeadStatus;
     const requiresNote =
       resolveMode ||
+      isResolvingFollowUp ||
       (status !== currentStatus && isNoteRequiredForStatus(status));
 
     if (!isStatusTransitionAllowed(lead.status, status)) {
@@ -185,7 +188,7 @@ export function LeadPipelineModal({
 
     if (requiresNote && !note.trim()) {
       setSubmitError(
-        resolveMode
+        resolveMode || isResolvingFollowUp
           ? "Please enter a call/resolution note before resolving this follow-up."
           : `Please enter a note / reason before setting status to "${status.replace("_", " ")}".`
       );
@@ -465,11 +468,12 @@ export function LeadPipelineModal({
 
               {/* Conditional Mandatory Activity / Reason Note */}
               {(resolveMode ||
+                isResolvingFollowUp ||
                 (status !== (lead.status || "uncontacted") &&
                   isNoteRequiredForStatus(status))) && (
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-stone-700">
-                      {resolveMode
+                      {resolveMode || isResolvingFollowUp
                         ? "Follow-Up Resolution Note"
                         : "Activity / Reason Note"}{" "}
                       <span className="text-rose-600">*</span>
@@ -481,12 +485,12 @@ export function LeadPipelineModal({
                         if (submitError) setSubmitError(null);
                       }}
                       placeholder={
-                        resolveMode
+                        resolveMode || isResolvingFollowUp
                           ? "Summarize the follow-up call outcome..."
                           : `Write why status is being set to "${status.replace("_", " ")}"...`
                       }
                       rows={3}
-                      autoFocus={resolveMode}
+                      autoFocus={resolveMode || isResolvingFollowUp}
                       className="bg-paper border-stone-300 text-xs resize-none"
                     />
                   </div>
@@ -534,22 +538,28 @@ export function LeadPipelineModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               {/* Follow-up Date */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
                     <CalendarIcon className="h-3.5 w-3.5 text-botanical-700" /> Follow-Up Date
                   </Label>
-                  {selectedDate && (
+                  {selectedDate ? (
                     <button
                       type="button"
                       onClick={() => {
                         setHasEditedDate(true);
                         setSelectedDate(undefined);
+                        setIsResolvingFollowUp(true);
                       }}
-                      className="text-[10px] text-stone-400 hover:text-stone-700 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800 cursor-pointer transition-colors"
                     >
-                      Clear
+                      <CheckCircle2 className="h-3 w-3 text-emerald-700" />
+                      <span>Resolve Follow-Up</span>
                     </button>
-                  )}
+                  ) : isResolvingFollowUp && lead.followUpDate ? (
+                    <span className="text-[10px] font-semibold text-emerald-700">
+                      ✓ Will be cleared on save
+                    </span>
+                  ) : null}
                 </div>
 
                 <div className="flex items-center gap-1.5">
