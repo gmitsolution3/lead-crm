@@ -3,7 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Mail, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/axios";
 
@@ -210,42 +219,39 @@ export function BulkEmailModal({
               {/* Recipient Selection */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-stone-600 tabular-nums">
+                  <Label className="text-xs font-medium text-stone-600 tabular-nums">
                     Recipients ({selectedIds.length} of {leads.length} with email)
-                  </span>
-                  <div className="flex items-center gap-1.5 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds(leads.map((l) => l.leadId))}
-                      className="text-botanical-700 hover:underline cursor-pointer"
-                    >
-                      All
-                    </button>
-                    <span className="text-stone-300">·</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds(leads.slice(0, 20).map((l) => l.leadId))}
-                      className="text-botanical-700 hover:underline cursor-pointer"
-                    >
-                      Top 20
-                    </button>
-                    <span className="text-stone-300">·</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds(leads.slice(0, 50).map((l) => l.leadId))}
-                      className="text-botanical-700 hover:underline cursor-pointer"
-                    >
-                      Top 50
-                    </button>
-                    <span className="text-stone-300">·</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedIds([])}
-                      className="text-stone-500 hover:underline cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  </div>
+                  </Label>
+                  <Select
+                    value={
+                      selectedIds.length === leads.length && leads.length > 0
+                        ? "all"
+                        : selectedIds.length === 20
+                          ? "20"
+                          : selectedIds.length === 50
+                            ? "50"
+                            : selectedIds.length === 0
+                              ? "none"
+                              : "custom"
+                    }
+                    onValueChange={(val) => {
+                      if (val === "all") setSelectedIds(leads.map((l) => l.leadId));
+                      else if (val === "20") setSelectedIds(leads.slice(0, 20).map((l) => l.leadId));
+                      else if (val === "50") setSelectedIds(leads.slice(0, 50).map((l) => l.leadId));
+                      else if (val === "none") setSelectedIds([]);
+                    }}
+                  >
+                    <SelectTrigger className="h-7 w-32 text-[11px] bg-white border-stone-200 rounded-lg">
+                      <SelectValue placeholder="Quick select" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Select all</SelectItem>
+                      <SelectItem value="20">Top 20</SelectItem>
+                      <SelectItem value="50">Top 50</SelectItem>
+                      <SelectItem value="none">Clear all</SelectItem>
+                      <SelectItem value="custom" disabled>Custom ({selectedIds.length})</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="relative">
@@ -275,11 +281,9 @@ export function BulkEmailModal({
                         key={lead.leadId}
                         className="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-oatmeal-100/60 cursor-pointer"
                       >
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={selectedIds.includes(lead.leadId)}
-                          onChange={() => toggleId(lead.leadId)}
-                          className="h-3.5 w-3.5 accent-botanical-800 shrink-0"
+                          onCheckedChange={() => toggleId(lead.leadId)}
                         />
                         <span className="font-medium text-stone-800 truncate">{lead.name}</span>
                         <span className="text-stone-400 truncate ml-auto">{lead.email}</span>

@@ -68,7 +68,7 @@ export function SidebarNav({ sections, onCloseMobile, isCollapsed = false }: Sid
     <div className="mt-5 px-3 space-y-6">
       {sections.map((section) => (
         <div key={section.title}>
-          <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400 truncate">
+          <div className="px-3 pb-2 text-xs font-medium text-stone-400 truncate">
             {section.title}
           </div>
           <nav className="space-y-1">
@@ -82,16 +82,16 @@ export function SidebarNav({ sections, onCloseMobile, isCollapsed = false }: Sid
                   href={item.href}
                   onClick={onCloseMobile}
                   className={cn(
-                    "group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer overflow-hidden",
+                    "group flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer overflow-hidden",
                     active
-                      ? "bg-botanical-700 text-paper shadow-sm"
+                      ? "bg-botanical-800 text-paper"
                       : "text-stone-700 hover:bg-oatmeal-200/70 hover:text-botanical-900"
                   )}
                 >
                   <div className="flex items-center gap-3 truncate">
                     <Icon
                       className={cn(
-                        "h-4.5 w-4.5 transition-colors shrink-0",
+                        "h-4 w-4 transition-colors shrink-0",
                         active
                           ? "text-sage-200"
                           : "text-stone-400 group-hover:text-botanical-700"

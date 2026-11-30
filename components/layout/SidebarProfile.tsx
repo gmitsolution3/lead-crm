@@ -62,12 +62,12 @@ export function SidebarProfile({
         >
           <div className="pb-2.5 mb-2 border-b border-stone-200/70">
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Logged In As
+              <span className="text-xs font-medium text-stone-400">
+                Logged in as
               </span>
               <Badge
                 variant={isAdmin ? "terracotta" : "sage"}
-                className="text-[10px] uppercase font-bold"
+                className="text-xs font-medium capitalize"
               >
                 {role}
               </Badge>

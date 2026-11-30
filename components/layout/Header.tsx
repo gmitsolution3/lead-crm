@@ -249,12 +249,12 @@ export function Header({
           size="icon"
           onClick={toggleSidebar}
           title={isCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
-          className="hidden md:inline-flex text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/80 rounded-xl h-9 w-9 cursor-pointer transition-colors"
+          className="hidden md:inline-flex text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/80 rounded-lg h-9 w-9 cursor-pointer transition-colors"
         >
           {isCollapsed ? (
-            <PanelLeftOpen className="h-4.5 w-4.5 text-stone-600" />
+            <PanelLeftOpen className="h-4 w-4 text-stone-600" />
           ) : (
-            <PanelLeftClose className="h-4.5 w-4.5 text-stone-600" />
+            <PanelLeftClose className="h-4 w-4 text-stone-600" />
           )}
         </Button>
 
@@ -283,7 +283,7 @@ export function Header({
               size="sm"
               variant="outline"
               onClick={() => setIsExtractModalOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9 text-xs border-stone-200 text-stone-700 hover:text-botanical-900 hover:border-botanical-600 bg-paper cursor-pointer rounded-xl"
+              className="inline-flex items-center gap-1.5 h-9 text-xs border-stone-200 text-stone-700 hover:text-botanical-900 hover:border-botanical-600 bg-paper cursor-pointer rounded-full px-3.5"
               title="Launch search extraction in Chrome extension"
             >
               <ScanSearch className="h-3.5 w-3.5 text-terracotta-600" />
@@ -294,7 +294,7 @@ export function Header({
             <Button
               size="sm"
               onClick={() => setIsAddLeadOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9 text-xs bg-botanical-800 hover:bg-botanical-900 text-white cursor-pointer rounded-xl shadow-xs font-semibold"
+              className="inline-flex items-center gap-1.5 h-9 text-xs bg-botanical-800 hover:bg-botanical-900 text-white cursor-pointer rounded-full px-4 font-medium"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add Lead</span>
@@ -306,7 +306,7 @@ export function Header({
               size="sm"
               onClick={handleSync}
               disabled={isSyncing}
-              className={`hidden sm:inline-flex items-center gap-1.5 h-9 text-xs border-stone-200 text-stone-700 hover:text-botanical-900 cursor-pointer rounded-xl transition-all ${
+              className={`hidden sm:inline-flex items-center gap-1.5 h-9 text-xs border-stone-200 text-stone-700 hover:text-botanical-900 cursor-pointer rounded-full px-3.5 transition-all ${
                 justSynced
                   ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                   : ""
@@ -316,7 +316,7 @@ export function Header({
               {justSynced ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>Synced!</span>
+                  <span>Synced</span>
                 </>
               ) : (
                 <>
@@ -337,7 +337,7 @@ export function Header({
               <Button
                 variant="outline"
                 size="icon"
-                className="relative h-9 w-9 rounded-xl border-stone-200 text-stone-600 hover:text-botanical-900 cursor-pointer"
+                className="relative h-9 w-9 rounded-full border-stone-200 text-stone-600 hover:text-botanical-900 cursor-pointer"
               />
             }
           >
@@ -374,7 +374,7 @@ export function Header({
                 <HeaderNotificationsSkeleton />
               ) : notifications.length === 0 ? (
                 <div className="py-6 text-center text-xs text-stone-400">
-                  All caught up! No pending alerts.
+                  No pending alerts
                 </div>
               ) : (
                 notifications.map((n) => {
@@ -448,9 +448,9 @@ export function Header({
             <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-stone-200">
               <Badge
                 variant={userRole === "admin" ? "terracotta" : "sage"}
-                className="text-[10px] uppercase font-bold"
+                className="text-xs font-medium capitalize"
               >
-                {(session.user as any)?.role || "USER"}
+                {(session.user as any)?.role || "user"}
               </Badge>
 
               <Button
@@ -493,12 +493,12 @@ export function Header({
                 )}
               </div>
             ) : isInstalled ? (
-              <div className="flex items-center gap-2 rounded-xl bg-oatmeal-200/60 px-3 py-1.5 border border-stone-200/80 hover:bg-oatmeal-200 hover:border-stone-300 transition-colors">
-                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <div className="flex items-center gap-2 rounded-full bg-oatmeal-200/60 px-3 py-1.5 border border-stone-200/80 hover:bg-oatmeal-200 hover:border-stone-300 transition-colors">
+                <div className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
                 <span className="text-xs font-medium text-stone-700 group-hover:text-botanical-900">
                   Engine Ready
                 </span>
-                <span className="text-[10px] text-stone-400 font-mono">
+                <span className="text-[10px] text-stone-400 font-mono tabular-nums">
                   v{version || "1.0"}
                 </span>
               </div>
