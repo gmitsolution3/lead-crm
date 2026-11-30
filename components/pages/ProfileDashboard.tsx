@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/lib/auth-client";
+import { ProfileSkeleton } from "@/components/features/profile/ProfileSkeleton";
 import { useFetch, usePatch, usePost, useDelete } from "@/hooks";
 import {
   User as UserIcon,
@@ -310,10 +311,7 @@ export default function ProfileDashboard({ user: initialUser }: ProfileDashboard
       </div>
 
       {profileLoading ? (
-        <div className="py-20 flex flex-col items-center justify-center gap-3 text-stone-500">
-          <Loader2 className="h-7 w-7 animate-spin text-botanical-700" />
-          <p className="text-xs font-medium">Loading your profile details...</p>
-        </div>
+        <ProfileSkeleton />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Left Column: Avatar & Summary Card */}

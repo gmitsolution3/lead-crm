@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminLeaderboard } from "@/components/features/admin/AdminLeaderboard";
+import { AdminDashboardSkeleton } from "@/components/features/admin/AdminDashboardSkeleton";
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
 import { LeadPipelineModal } from "@/components/features/leads/LeadPipelineModal";
 import { Badge } from "@/components/ui/badge";
@@ -151,6 +152,10 @@ export default function AdminDashboard({
     activeDealsValue: 0,
   };
   const topSearchQueries = adminData?.topSearchQueries || [];
+
+  if (isDashboardLoading && !adminData) {
+    return <AdminDashboardSkeleton />;
+  }
 
   return (
     <div className="space-y-8 animate-fade-in pb-16 font-sans">

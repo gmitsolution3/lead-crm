@@ -15,6 +15,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "./SidebarContext";
 import {
+  HeaderEngineSkeleton,
+  HeaderNotificationsSkeleton,
+  HeaderRoleSkeleton,
+} from "./HeaderSkeleton";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuLabel,
@@ -46,7 +51,7 @@ export function Header({
 }: HeaderProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { data: session } = useSession();
+  const { data: session, isPending: isSessionPending } = useSession();
   const { isCollapsed, toggleSidebar } = useSidebar();
   const {
     isInstalled,
@@ -61,17 +66,19 @@ export function Header({
   const isAdmin = userRole === "admin";
   const isModerator = userRole === "moderator";
 
-  const { data: adminNotifRes } = useFetch<any>(
+  const { data: adminNotifRes, isLoading: adminNotifLoading } = useFetch<any>(
     "/dashboard/admin",
     { timeframe: "7d" },
     { enabled: isAdmin },
   );
 
-  const { data: modNotifRes } = useFetch<any>(
+  const { data: modNotifRes, isLoading: modNotifLoading } = useFetch<any>(
     "/dashboard/moderator",
     { userId: session?.user?.id },
     { enabled: isModerator && Boolean(session?.user?.id) },
   );
+
+  const isNotifLoading = (isAdmin && adminNotifLoading) || (isModerator && modNotifLoading);
 
   const notifications = React.useMemo(() => {
     const items: Array<{
@@ -363,7 +370,9 @@ export function Header({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <div className="space-y-1 py-1 max-h-72 overflow-y-auto">
-              {notifications.length === 0 ? (
+              {isNotifLoading ? (
+                <HeaderNotificationsSkeleton />
+              ) : notifications.length === 0 ? (
                 <div className="py-6 text-center text-xs text-stone-400">
                   All caught up! No pending alerts.
                 </div>
@@ -430,26 +439,31 @@ export function Header({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* User Role & Quick Sign Out - Only shown for lead managers; unapproved users keep notification bell only */}
-        {canManageLeads && session?.user && (
-          <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-stone-200">
-            <Badge
-              variant={userRole === "admin" ? "terracotta" : "sage"}
-              className="text-[10px] uppercase font-bold"
-            >
-              {(session.user as any)?.role || "USER"}
-            </Badge>
+        {/* User Role & Quick Sign Out */}
+        {isSessionPending ? (
+          <HeaderRoleSkeleton />
+        ) : (
+          canManageLeads &&
+          session?.user && (
+            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-stone-200">
+              <Badge
+                variant={userRole === "admin" ? "terracotta" : "sage"}
+                className="text-[10px] uppercase font-bold"
+              >
+                {(session.user as any)?.role || "USER"}
+              </Badge>
 
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={handleSignOut}
-              title="Sign Out"
-              className="h-8 w-8 text-stone-400 hover:text-terracotta-700 hover:bg-terracotta-50 rounded-lg cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={handleSignOut}
+                title="Sign Out"
+                className="h-8 w-8 text-stone-400 hover:text-terracotta-700 hover:bg-terracotta-50 rounded-lg cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )
         )}
 
         {/* Dynamic Extension Engine Status indicator */}
@@ -489,12 +503,7 @@ export function Header({
                 </span>
               </div>
             ) : isChecking ? (
-              <div className="flex items-center gap-2 rounded-xl bg-stone-100/70 px-3 py-1.5 border border-stone-200">
-                <RefreshCw className="h-3 w-3 animate-spin text-stone-400 shrink-0" />
-                <span className="text-xs font-medium text-stone-500">
-                  Connecting...
-                </span>
-              </div>
+              <HeaderEngineSkeleton />
             ) : (
               <div className="flex items-center gap-2 rounded-xl bg-stone-100/80 px-3 py-1.5 border border-stone-200 text-stone-500 hover:bg-stone-200/70 hover:text-stone-700 transition-colors">
                 <div className="h-2 w-2 rounded-full bg-stone-400 shrink-0" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Download, Plus, ScanSearch, Target, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Mail, Plus, ScanSearch, Target, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -17,6 +17,7 @@ interface LeadsHeaderProps {
   onDeleteGroup: () => void;
   onExportCSV: () => void;
   onAddLead: () => void;
+  onBulkEmail?: () => void;
 }
 
 export function LeadsHeader({
@@ -32,6 +33,7 @@ export function LeadsHeader({
   onDeleteGroup,
   onExportCSV,
   onAddLead,
+  onBulkEmail,
 }: LeadsHeaderProps) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 pt-1">
@@ -133,6 +135,19 @@ export function LeadsHeader({
           <Download className="h-3.5 w-3.5 text-sage-600" />
           <span>Export Group CSV</span>
         </Button>
+
+        {onBulkEmail && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onBulkEmail}
+            disabled={totalLeadsCount === 0}
+            className="text-xs h-9 text-botanical-800 border-stone-300 gap-1.5 cursor-pointer rounded-xl disabled:opacity-40"
+          >
+            <Mail className="h-3.5 w-3.5 text-botanical-700" />
+            <span>Bulk Email</span>
+          </Button>
+        )}
 
         <Button
           size="sm"

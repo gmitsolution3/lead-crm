@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
 import { useFetch } from "@/hooks";
+import { ModeratorPerformanceSkeleton } from "@/components/features/moderators/ModeratorPerformanceSkeleton";
 import { formatDate } from "@/lib/utils";
 import type { Lead } from "@/types";
 
@@ -197,10 +198,7 @@ export default function ModeratorPerformanceDashboard({
       </div>
 
       {isLoading && !perf ? (
-        <div className="flex items-center justify-center py-20 text-xs text-stone-500 gap-2">
-          <Loader2 className="h-4 w-4 animate-spin text-botanical-700" />
-          <span>Loading moderator KPI analytics...</span>
-        </div>
+        <ModeratorPerformanceSkeleton />
       ) : (
         <>
           {/* 1. 4 KPI Summary Cards */}

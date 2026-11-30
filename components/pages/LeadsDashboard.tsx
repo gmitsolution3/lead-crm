@@ -3,6 +3,7 @@
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
 import { LeadsHeader } from "@/components/features/leads/LeadsHeader";
 import { LeadsFilters } from "@/components/features/leads/LeadsFilters";
+import { BulkEmailModal } from "@/components/features/leads/BulkEmailModal";
 import { LeadFormModal } from "@/components/features/leads/LeadFormModal";
 import { ExtensionSearchModal } from "@/components/features/leads/ExtensionSearchModal";
 import { LeadPipelineModal } from "@/components/features/leads/LeadPipelineModal";
@@ -234,6 +235,7 @@ export default function LeadsDashboard({
   const searchParams = useSearchParams();
   const decodedId = decodeURIComponent(groupId || "");
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
+  const [isBulkEmailOpen, setIsBulkEmailOpen] = useState(false);
 
   // 1. Fetch search group metadata & DB-computed metrics
   const {
@@ -749,6 +751,7 @@ export default function LeadsDashboard({
         onDeleteGroup={() => setIsDeleteGroupModalOpen(true)}
         onExportCSV={handleExportCSV}
         onAddLead={() => setIsAddLeadOpen(true)}
+        onBulkEmail={() => setIsBulkEmailOpen(true)}
       />
 
       {/* Leads Table Controls & Content */}
@@ -1743,6 +1746,13 @@ export default function LeadsDashboard({
       />
 
       {/* Add Single Lead Manually Modal */}
+      <BulkEmailModal
+        isOpen={isBulkEmailOpen}
+        onClose={() => setIsBulkEmailOpen(false)}
+        groupId={targetGroupId}
+        groupQuery={groupQuery}
+      />
+
       <LeadFormModal
         isOpen={isAddLeadOpen}
         onClose={() => setIsAddLeadOpen(false)}
