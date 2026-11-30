@@ -1,8 +1,24 @@
 "use client";
 
-import { ArrowLeft, Download, Mail, Plus, ScanSearch, Target, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  Mail,
+  MoreHorizontal,
+  Plus,
+  ScanSearch,
+  Target,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface LeadsHeaderProps {
   groupQuery: string;
@@ -102,40 +118,7 @@ export function LeadsHeader({
         </p>
       </div>
 
-      <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onExtractMore}
-          className="text-xs h-9 text-botanical-800 border-stone-300 hover:border-botanical-600 gap-1.5 cursor-pointer rounded-xl bg-paper"
-          title="Launch search extraction for this query in Chrome extension"
-        >
-          <ScanSearch className="h-3.5 w-3.5 text-terracotta-600" />
-          <span>Extract More Leads</span>
-        </Button>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onDeleteGroup}
-          className="text-xs h-9 text-rose-700 hover:text-rose-800 hover:bg-rose-50 border-rose-200/90 gap-1.5 cursor-pointer rounded-xl"
-          title="Delete this search group and all its leads"
-        >
-          <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-          <span>Delete Group</span>
-        </Button>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onExportCSV}
-          disabled={totalLeadsCount === 0}
-          className="text-xs h-9 text-botanical-800 border-stone-300 gap-1.5 cursor-pointer rounded-xl disabled:opacity-40"
-        >
-          <Download className="h-3.5 w-3.5 text-sage-600" />
-          <span>Export Group CSV</span>
-        </Button>
-
+      <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
         {onBulkEmail && (
           <Button
             variant="outline"
@@ -157,6 +140,43 @@ export function LeadsHeader({
           <Plus className="h-3.5 w-3.5" />
           <span>Add Lead</span>
         </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="outline"
+                size="icon-sm"
+                className="h-9 w-9 border-stone-300 text-stone-600 hover:text-botanical-900 rounded-xl cursor-pointer"
+                title="Group actions"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onClick={onExtractMore} className="gap-2 text-xs cursor-pointer">
+              <ScanSearch className="h-3.5 w-3.5 text-terracotta-600" />
+              <span>Extract More Leads</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={onExportCSV}
+              disabled={totalLeadsCount === 0}
+              className="gap-2 text-xs cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5 text-sage-600" />
+              <span>Export Group CSV</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={onDeleteGroup}
+              className="gap-2 text-xs text-rose-700 focus:text-rose-800 focus:bg-rose-50 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+              <span>Delete Group</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
