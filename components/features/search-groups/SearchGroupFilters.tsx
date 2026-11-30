@@ -54,13 +54,13 @@ export function SearchGroupFilters({
 }: SearchGroupFiltersProps) {
   const filters = [
     {
-      label: "Target Opportunity",
+      label: "Target opportunity",
       value: potentialFilter,
       onChange: onPotentialChange,
       defaultValue: "all",
-      width: "min-w-[210px]",
+      width: "sm:w-52",
       icon: <Target className="h-3.5 w-3.5 text-terracotta-600 shrink-0" />,
-      placeholder: "Client Opportunity",
+      placeholder: "Client opportunity",
       items: [
         ["all", "Opportunity: All Groups"],
         ["has_potential", "Has Potential Clients (No Website)"],
@@ -69,13 +69,13 @@ export function SearchGroupFilters({
       ],
     },
     {
-      label: "Lead Volume",
+      label: "Lead volume",
       value: sizeFilter,
       onChange: onSizeChange,
       defaultValue: "all",
-      width: "min-w-[170px]",
-      icon: <Layers className="h-3 w-3 text-botanical-700 shrink-0" />,
-      placeholder: "Group Size",
+      width: "sm:w-44",
+      icon: <Layers className="h-3.5 w-3.5 text-botanical-700 shrink-0" />,
+      placeholder: "Group size",
       items: [
         ["all", "Volume: All Sizes"],
         ["has_leads", "Has Leads (>0)"],
@@ -85,13 +85,13 @@ export function SearchGroupFilters({
       ],
     },
     {
-      label: "Extraction Date",
+      label: "Extraction date",
       value: dateRange,
       onChange: onDateRangeChange,
       defaultValue: "all",
-      width: "min-w-[160px]",
-      icon: <Calendar className="h-3 w-3 text-sage-600 shrink-0" />,
-      placeholder: "Extraction Date",
+      width: "sm:w-40",
+      icon: <Calendar className="h-3.5 w-3.5 text-sage-600 shrink-0" />,
+      placeholder: "Extraction date",
       items: [
         ["all", "Date: All Time"],
         ["today", "Today"],
@@ -100,13 +100,13 @@ export function SearchGroupFilters({
       ],
     },
     {
-      label: "Sort Order",
+      label: "Sort order",
       value: sortBy,
       onChange: onSortByChange,
       defaultValue: "newest",
-      width: "min-w-[210px]",
-      icon: <ArrowUpDown className="h-3 w-3 text-stone-500 shrink-0" />,
-      placeholder: "Sort Groups",
+      width: "sm:w-52",
+      icon: <ArrowUpDown className="h-3.5 w-3.5 text-stone-600 shrink-0" />,
+      placeholder: "Sort groups",
       items: [
         ["newest", "Sort: Recently Extracted (Default)"],
         ["most_leads", "Sort: Most Leads"],
@@ -120,19 +120,19 @@ export function SearchGroupFilters({
   ];
 
   return (
-    <div className="rounded-2xl border border-stone-200/90 bg-[#FCFBF8] p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="rounded-xl border border-stone-200/80 bg-[#FCFBF8] p-4 sm:p-5 shadow-2xs space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div className="w-full sm:max-w-md">
-          <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400 mb-1">
-            Search Groups
+          <label className="block text-xs font-medium text-stone-500 mb-1.5">
+            Search groups
           </label>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
             <Input
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search by query term or group ID..."
-              className="h-9 pl-8 pr-8 text-xs bg-oatmeal-100/60 border-stone-200"
+              placeholder="Search groups or IDs"
+              className="h-9 pl-8 pr-8 text-xs bg-oatmeal-100/60 border-stone-200 rounded-lg"
             />
             {isLoading && (
               <Loader2 className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400 animate-spin" />
@@ -140,16 +140,16 @@ export function SearchGroupFilters({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-medium text-stone-500 self-end sm:self-auto pt-2 sm:pt-4">
+        <div className="flex items-center gap-2 text-xs font-medium text-stone-500 tabular-nums self-end sm:self-auto pb-1">
           {isLoading ? (
             <span className="flex items-center gap-1.5 text-sage-700">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              <span>Syncing groups...</span>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Syncing groups</span>
             </span>
           ) : (
             <span>
               Showing{" "}
-              <strong className="text-botanical-900">
+              <strong className="font-medium text-botanical-900">
                 {meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1}-
                 {Math.min(meta.page * meta.limit, meta.total)}
               </strong>{" "}
@@ -161,15 +161,15 @@ export function SearchGroupFilters({
 
       <div className="flex flex-wrap items-end gap-3 pt-3 border-t border-stone-200/70">
         {filters.map((f) => (
-          <div key={f.label} className={`flex flex-col gap-1 w-full sm:w-auto ${f.width}`}>
-            <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+          <div key={f.label} className={`flex flex-col gap-1.5 w-full ${f.width}`}>
+            <label className="text-xs font-medium text-stone-500">
               {f.label}
             </label>
             <Select
               value={f.value}
               onValueChange={(val) => f.onChange(val || f.defaultValue)}
             >
-              <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-xl">
+              <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-lg">
                 <div className="flex items-center gap-1.5">
                   {f.icon}
                   <SelectValue placeholder={f.placeholder} />

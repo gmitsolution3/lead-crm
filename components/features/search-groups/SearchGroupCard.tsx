@@ -32,72 +32,106 @@ export function SearchGroupCard({
   onAddLead,
   onDelete,
 }: SearchGroupCardProps) {
+  const potentialPct =
+    leadCount > 0 ? Math.min(100, Math.round((potentialCount / leadCount) * 100)) : 0;
+
   return (
     <Card
       onClick={() => onFilterByGroup(group.groupId || group.query)}
-      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-stone-200/90 bg-[#FCFBF8] p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] transition-all duration-300 hover:-translate-y-1 hover:shadow-paper-lg hover:border-sage-300 cursor-pointer"
+      className="group relative flex flex-col justify-between rounded-xl border border-stone-200/90 bg-[#FCFBF8] p-5 shadow-sm ring-1 ring-inset ring-stone-900/[0.02] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-botanical-400/70 cursor-pointer"
     >
-      {/* Top background accent bar */}
-      <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-botanical-700 via-sage-400 to-terracotta-500 opacity-80" />
-
       <div>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-botanical-50 text-botanical-800 border border-botanical-100">
-              <FolderKanban className="h-4.5 w-4.5" />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-botanical-50 text-botanical-700 border border-botanical-200/60 shrink-0">
+              <FolderKanban className="h-3.5 w-3.5" />
             </div>
-            <span className="text-xs text-stone-500 bg-oatmeal-200/70 px-2 py-0.5 rounded-md">
+            <span className="text-[11px] font-mono text-stone-600 bg-oatmeal-200/60 px-2 py-0.5 rounded-md truncate">
               {group.groupId}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
-            <Badge variant="sage" className="gap-1 font-semibold text-xs">
-              <Users className="h-3 w-3" />
-              {leadCount} {leadCount === 1 ? "lead" : "leads"}
-            </Badge>
-            {potentialCount > 0 && (
-              <Badge
-                variant="terracotta"
-                className="gap-1 font-semibold text-xs bg-terracotta-100 text-terracotta-800 border-terracotta-200"
-                title={`${potentialCount} businesses without a website (high-conversion potential clients)`}
-              >
-                <Target className="h-2.5 w-2.5 text-terracotta-600" />
-                {potentialCount} potential
-              </Badge>
-            )}
-          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border shrink-0 tabular-nums ${
+              leadCount === 0
+                ? "bg-stone-100 text-stone-500 border-stone-200/80"
+                : potentialPct >= 50
+                  ? "bg-terracotta-50 text-terracotta-800 border-terracotta-200/80"
+                  : potentialCount > 0
+                    ? "bg-amber-50 text-amber-800 border-amber-200/80"
+                    : "bg-sage-50 text-botanical-800 border-sage-200/80"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                leadCount === 0
+                  ? "bg-stone-400"
+                  : potentialPct >= 50
+                    ? "bg-terracotta-500"
+                    : potentialCount > 0
+                      ? "bg-amber-500"
+                      : "bg-botanical-600"
+              }`}
+            />
+            {leadCount === 0
+              ? "Empty"
+              : potentialCount > 0
+                ? `${potentialCount} to pitch`
+                : "All have sites"}
+          </span>
         </div>
 
-        {/* Search Query Header */}
-        <div className="mt-4">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-            Target Search Query
-          </span>
-          <h3 className="mt-1 text-lg font-bold text-botanical-900 leading-snug group-hover:text-botanical-700 transition-colors">
-            &ldquo;{group.query}&rdquo;
+        <div className="mt-3.5">
+          <h3 className="text-lg font-bold text-botanical-900 leading-snug group-hover:text-botanical-700 transition-colors line-clamp-2">
+            {group.query}
           </h3>
         </div>
 
-        {/* Stats & Timestamps */}
-        <div className="mt-4 rounded-xl bg-oatmeal-100/70 p-3 text-xs text-stone-600 border border-stone-200/60 space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-stone-400">Created:</span>
-            <span className="font-medium text-stone-700">{formatDate(group.createdAt)}</span>
+        <div className="mt-4 rounded-lg bg-oatmeal-100/80 border border-stone-200/70 p-3.5 space-y-3 tabular-nums">
+          <div className="grid grid-cols-2 divide-x divide-stone-200/80">
+            <div className="pr-3">
+              <div className="text-[11px] text-stone-500">Total leads</div>
+              <div className="mt-0.5 text-2xl font-semibold text-botanical-900 leading-none">
+                {leadCount}
+              </div>
+            </div>
+            <div className="pl-3">
+              <div className="text-[11px] text-stone-500">No website</div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span
+                  className={`text-2xl font-semibold leading-none ${
+                    potentialCount > 0 ? "text-terracotta-700" : "text-stone-400"
+                  }`}
+                >
+                  {potentialCount}
+                </span>
+                {leadCount > 0 && (
+                  <span className="text-[11px] font-medium text-stone-500">
+                    ({potentialPct}%)
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-stone-400">Last Scraped:</span>
-            <span className="font-medium text-stone-700">{formatDate(group.updatedAt)}</span>
+
+          {leadCount > 0 && (
+            <div className="h-1.5 w-full rounded-full bg-sage-200/70 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-terracotta-500 transition-all duration-300"
+                style={{ width: `${potentialPct}%` }}
+              />
+            </div>
+          )}
+
+          <div className="pt-2 border-t border-stone-200/60 flex items-center justify-between text-[11px] text-stone-500">
+            <span>Created {formatDate(group.createdAt)}</span>
+            <span>Scraped {formatDate(group.updatedAt)}</span>
           </div>
         </div>
       </div>
 
-      {/* Card Action */}
-      <div className="mt-5 pt-3 border-t border-stone-200/80 flex items-center justify-between">
-        <span className="text-[11px] text-stone-400">
-          Source: Extension crawler
-        </span>
-        <div className="flex items-center gap-1.5">
+      <div className="mt-4 pt-3 border-t border-stone-200/70 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
           {onDelete && (
             <Button
               variant="ghost"
@@ -106,7 +140,7 @@ export function SearchGroupCard({
                 e.stopPropagation();
                 onDelete(group);
               }}
-              className="h-8 w-8 text-stone-400 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer transition-colors"
+              className="h-8 w-8 text-stone-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
               title={`Delete search group "${group.query}"`}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -120,26 +154,26 @@ export function SearchGroupCard({
                 e.stopPropagation();
                 onAddLead(group);
               }}
-              className="text-xs font-semibold text-stone-700 hover:text-botanical-900 border-stone-300 hover:border-botanical-500 hover:bg-sage-50 gap-1 rounded-xl h-8 px-2.5 cursor-pointer shadow-2xs"
-              title={`Add a lead directly under "${group.query}"`}
+              className="text-xs font-medium text-stone-700 hover:text-botanical-900 border-stone-200 hover:border-stone-300 hover:bg-oatmeal-100/80 gap-1 rounded-full h-8 px-3 cursor-pointer"
+              title={`Add a lead under "${group.query}"`}
             >
-              <Plus className="h-3.5 w-3.5 text-botanical-700" />
+              <Plus className="h-3.5 w-3.5 text-stone-500" />
               <span>Add Lead</span>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onFilterByGroup(group.groupId || group.query);
-            }}
-            className="text-xs font-semibold text-botanical-800 hover:text-botanical-900 hover:bg-sage-100/70 gap-1.5 rounded-xl h-8 px-3 cursor-pointer"
-          >
-            <span>View Leads</span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-          </Button>
         </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            onFilterByGroup(group.groupId || group.query);
+          }}
+          className="text-xs font-medium bg-botanical-800 text-white hover:bg-botanical-900 hover:text-white gap-1.5 rounded-full h-8 px-3.5 cursor-pointer"
+        >
+          <span>View Leads</span>
+          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+        </Button>
       </div>
     </Card>
   );
