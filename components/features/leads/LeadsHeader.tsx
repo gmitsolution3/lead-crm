@@ -63,58 +63,55 @@ export function LeadsHeader({
           <ArrowLeft className="h-4 w-4" />
           <span>Back to Lead Directory</span>
         </Button>
-        <div className="flex flex-wrap items-center gap-2 mb-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-            Search Group Dataset
-          </span>
-          <Badge variant="sage" className="text-[10px]">
+        <div className="flex flex-wrap items-center gap-2 mb-1 tabular-nums">
+          <Badge variant="sage" className="text-xs font-medium">
             {totalLeadsCount} {totalLeadsCount === 1 ? "lead" : "leads"}
           </Badge>
           {potentialCount > 0 && (
             <Badge
               variant="terracotta"
-              className="text-[10px] gap-1 font-semibold bg-terracotta-100 text-terracotta-800 border-terracotta-200"
+              className="text-xs gap-1 font-medium bg-terracotta-50 text-terracotta-900 border-terracotta-200/80"
               title={`${potentialCount} businesses in this group without a website`}
             >
-              <Target className="h-2.5 w-2.5 text-terracotta-600" />
-              {potentialCount} Potential {potentialCount === 1 ? "Client" : "Clients"} (No Website)
+              <Target className="h-3.5 w-3.5 text-terracotta-600" />
+              {potentialCount} without website
             </Badge>
           )}
           {interestedCount !== undefined && interestedCount > 0 && (
             <Badge
               variant="default"
-              className="text-[10px] gap-1 font-semibold bg-emerald-100 text-emerald-800 border-emerald-300"
+              className="text-xs font-medium bg-emerald-50 text-emerald-800 border-emerald-200"
             >
-              🔥 {interestedCount} Interested
+              {interestedCount} interested
             </Badge>
           )}
           {overdueCount !== undefined && overdueCount > 0 && (
             <Badge
               variant="terracotta"
-              className="text-[10px] gap-1 font-semibold bg-rose-100 text-rose-800 border-rose-300 animate-pulse"
+              className="text-xs font-medium bg-rose-50 text-rose-800 border-rose-200"
             >
-              ⚠️ {overdueCount} Overdue Follow-up
+              {overdueCount} overdue
             </Badge>
           )}
           {convertedCount !== undefined && convertedCount > 0 && (
             <Badge
               variant="default"
-              className="text-[10px] gap-1 font-semibold bg-green-100 text-green-900 border-green-300"
+              className="text-xs font-medium bg-green-50 text-green-900 border-green-200"
             >
-              🎉 {convertedCount} Converted
+              {convertedCount} converted
             </Badge>
           )}
           {groupId && (
-            <span className="text-xs text-stone-400 bg-oatmeal-200/70 px-2 py-0.5 rounded-md">
+            <span className="text-xs font-mono text-stone-500 bg-oatmeal-200/60 px-2 py-0.5 rounded-md">
               {groupId}
             </span>
           )}
         </div>
-        <h1 className="text-3xl font-bold tracking-tight text-botanical-900">
-          &ldquo;{groupQuery}&rdquo;
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-botanical-900">
+          {groupQuery}
         </h1>
         <p className="mt-1 text-sm text-stone-600">
-          Extracted leads collected under this search query from your browser extension.
+          Leads collected under this search query from the extension
         </p>
       </div>
 
@@ -125,7 +122,7 @@ export function LeadsHeader({
             size="sm"
             onClick={onBulkEmail}
             disabled={totalLeadsCount === 0}
-            className="text-xs h-9 text-botanical-800 border-stone-300 gap-1.5 cursor-pointer rounded-xl disabled:opacity-40"
+            className="text-xs h-9 text-botanical-800 border-stone-300 gap-1.5 cursor-pointer rounded-full px-3.5 disabled:opacity-40"
           >
             <Mail className="h-3.5 w-3.5 text-botanical-700" />
             <span>Bulk Email</span>
@@ -135,7 +132,7 @@ export function LeadsHeader({
         <Button
           size="sm"
           onClick={onAddLead}
-          className="text-xs h-9 bg-botanical-800 hover:bg-botanical-900 text-white gap-1.5 cursor-pointer rounded-xl shadow-xs font-semibold"
+          className="text-xs h-9 bg-botanical-800 hover:bg-botanical-900 text-white gap-1.5 cursor-pointer rounded-full px-4 font-medium"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Add Lead</span>
@@ -147,7 +144,7 @@ export function LeadsHeader({
               <Button
                 variant="outline"
                 size="icon-sm"
-                className="h-9 w-9 border-stone-300 text-stone-600 hover:text-botanical-900 rounded-xl cursor-pointer"
+                className="h-9 w-9 border-stone-300 text-stone-600 hover:text-botanical-900 rounded-full cursor-pointer"
                 title="Group actions"
               >
                 <MoreHorizontal className="h-4 w-4" />

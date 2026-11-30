@@ -756,350 +756,76 @@ export default function LeadsDashboard({
 
       {/* Leads Table Controls & Content */}
       <div className="space-y-4">
-        {/* Table Toolbar */}
-        <div className="rounded-2xl border border-stone-200/90 bg-[#FCFBF8] p-4 sm:p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-4">
-          {/* Top Row: Search Input and Status Counter */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="w-full sm:max-w-md">
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400 mb-1">
-                Search Leads
-              </label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-                <Input
-                  value={tableSearch}
-                  onChange={(e) => setTableSearch(e.target.value)}
-                  placeholder="Search by business name, phone, email, or address..."
-                  className="h-9 pl-8 text-xs bg-oatmeal-100/60 border-stone-200"
-                />
-              </div>
-            </div>
-
-            {/* Status counter indicator */}
-            <div className="flex items-center gap-2 text-xs font-medium text-stone-500 self-end sm:self-auto pt-2 sm:pt-4">
-              {loading ? (
-                <span className="flex items-center gap-1.5 text-sage-600">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Loading leads...</span>
-                </span>
-              ) : (
-                <span>
-                  Showing{" "}
-                  <strong className="text-botanical-900">
-                    {meta.total === 0
-                      ? 0
-                      : (meta.page - 1) * meta.limit + 1}
-                    -{Math.min(meta.page * meta.limit, meta.total)}
-                  </strong>{" "}
-                  of {meta.total} leads
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Bottom Row: Labeled Filters */}
-          <div className="flex flex-wrap items-end gap-3 pt-3 border-t border-stone-200/70">
-            {/* 1. Website Status / Opportunity Quick Tabs */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Website Opportunity
-              </label>
-              <div className="flex items-center rounded-xl bg-oatmeal-200/70 p-1 border border-stone-200/80">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWebsiteFilter("all");
-                    setPage(1);
-                  }}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                    websiteFilter === "all"
-                      ? "bg-paper text-botanical-900 shadow-xs"
-                      : "text-stone-600 hover:text-botanical-900"
-                  }`}
-                >
-                  All ({meta.totalAll ?? meta.total})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWebsiteFilter("no-website");
-                    setPage(1);
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                    websiteFilter === "no-website"
-                      ? "bg-terracotta-100 text-terracotta-900 shadow-xs border border-terracotta-300"
-                      : "text-terracotta-700 hover:bg-terracotta-50/80"
-                  }`}
-                  title="Businesses without a website are prime potential clients"
-                >
-                  <Target className="h-3.5 w-3.5 text-terracotta-600" />
-                  <span>
-                    Potential Clients ({meta.noWebsiteCount ?? 0})
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWebsiteFilter("has-website");
-                    setPage(1);
-                  }}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                    websiteFilter === "has-website"
-                      ? "bg-paper text-botanical-900 shadow-xs"
-                      : "text-stone-600 hover:text-botanical-900"
-                  }`}
-                >
-                  With Website ({meta.hasWebsiteCount ?? 0})
-                </button>
-              </div>
-            </div>
-
-            {/* 2. Outreach Status Filter */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto min-w-[150px]">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Outreach Status
-              </label>
-              <Select
-                value={statusFilter}
-                onValueChange={(val) => {
-                  setStatusFilter(val || "all");
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-xl">
-                  <SelectValue placeholder="Status: All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Status: All</SelectItem>
-                  <SelectItem value="uncontacted">
-                    🔵 Uncontacted
-                  </SelectItem>
-                  <SelectItem value="called">📞 Called</SelectItem>
-                  <SelectItem value="call_later">
-                    ⏰ Call Later
-                  </SelectItem>
-                  <SelectItem value="interested">
-                    🔥 Interested
-                  </SelectItem>
-                  <SelectItem value="not_interested">
-                    🚫 Not Interested
-                  </SelectItem>
-                  <SelectItem value="converted">
-                    🎉 Converted
-                  </SelectItem>
-                  <SelectItem value="invalid">❌ Invalid</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 3. Priority Filter */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto min-w-[130px]">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Priority
-              </label>
-              <Select
-                value={priorityFilter}
-                onValueChange={(val) => {
-                  setPriorityFilter(val || "all");
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-xl">
-                  <SelectValue placeholder="Priority: All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Priority: All</SelectItem>
-                  <SelectItem value="high">
-                    🔥 High Priority
-                  </SelectItem>
-                  <SelectItem value="medium">⚡ Medium</SelectItem>
-                  <SelectItem value="low">❄️ Low Priority</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 4. Follow-Up Schedule Filter */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto min-w-[150px]">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Follow-Up Schedule
-              </label>
-              <Select
-                value={followUpFilter}
-                onValueChange={(val) => {
-                  setFollowUpFilter(val || "all");
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-xl">
-                  <div className="flex items-center gap-1.5">
-                    <CalendarIcon className="h-3 w-3 text-stone-500 shrink-0" />
-                    <SelectValue placeholder="Follow-Up: All" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Follow-Up: All</SelectItem>
-                  <SelectItem value="overdue">
-                    ⚠️ Overdue Follow-ups
-                  </SelectItem>
-                  <SelectItem value="today">📅 Due Today</SelectItem>
-                  <SelectItem value="upcoming">
-                    ⏳ Upcoming
-                  </SelectItem>
-                  <SelectItem value="has-followup">
-                    📌 Has Follow-up Set
-                  </SelectItem>
-                  <SelectItem value="no-followup">
-                    No Follow-up
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 5. Dealt By Filter */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto min-w-[130px]">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Dealt By
-              </label>
-              <Select
-                value={assignedToFilter}
-                onValueChange={(val) => {
-                  setAssignedToFilter(val || "all");
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-xl">
-                  <div className="flex items-center gap-1.5">
-                    <UserCheck className="h-3 w-3 text-stone-500 shrink-0" />
-                    <SelectValue placeholder="Dealt By: All" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Dealt By: All</SelectItem>
-                  <SelectItem value="me">Assigned to Me</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 6. Platform Source Filter */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto min-w-[150px]">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Platform Source
-              </label>
-              <Select
-                value={sourceFilter}
-                onValueChange={(val) => {
-                  setSourceFilter(val || "all");
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-xl">
-                  <div className="flex items-center gap-1.5">
-                    <Filter className="h-3 w-3 text-botanical-700 shrink-0" />
-                    <SelectValue placeholder="Lead Source" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">
-                    Source: All Platforms
-                  </SelectItem>
-                  {uniqueSources.map((source) => (
-                    <SelectItem key={source} value={source}>
-                      {source}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* 7. Sort Order */}
-            <div className="flex flex-col gap-1 w-full sm:w-auto min-w-[190px]">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
-                Sort Order
-              </label>
-              <Select
-                value={sortBy}
-                onValueChange={(val) => {
-                  setSortBy(val || "default");
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 text-xs bg-oatmeal-100/60 border-stone-200 text-stone-700 rounded-xl">
-                  <div className="flex items-center gap-1.5">
-                    <ArrowUpDown className="h-3 w-3 text-stone-500 shrink-0" />
-                    <SelectValue placeholder="Sort Order" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="default">
-                    Default (Source Priority)
-                  </SelectItem>
-                  <SelectItem value="newest">
-                    Newest Captured First
-                  </SelectItem>
-                  <SelectItem value="oldest">
-                    Oldest Captured First
-                  </SelectItem>
-                  <SelectItem value="followup_asc">
-                    Follow-Up (Soonest First)
-                  </SelectItem>
-                  <SelectItem value="priority_desc">
-                    Priority (High to Low)
-                  </SelectItem>
-                  <SelectItem value="deal_desc">
-                    Deal Value (High to Low)
-                  </SelectItem>
-                  <SelectItem value="name_asc">
-                    Business Name (A - Z)
-                  </SelectItem>
-                  <SelectItem value="name_desc">
-                    Business Name (Z - A)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Reset button if filtered */}
-            {hasActiveFilters && (
-              <div className="ml-auto pb-0.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleResetFilters}
-                  className="h-9 text-xs text-stone-500 hover:text-stone-800 gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-stone-400" />
-                  <span>Reset Filters</span>
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
+        <LeadsFilters
+          tableSearch={tableSearch}
+          onSearchChange={setTableSearch}
+          websiteFilter={websiteFilter}
+          onWebsiteChange={(val) => {
+            setWebsiteFilter(val);
+            setPage(1);
+          }}
+          statusFilter={statusFilter}
+          onStatusChange={(val) => {
+            setStatusFilter(val);
+            setPage(1);
+          }}
+          priorityFilter={priorityFilter}
+          onPriorityChange={(val) => {
+            setPriorityFilter(val);
+            setPage(1);
+          }}
+          followUpFilter={followUpFilter}
+          onFollowUpChange={(val) => {
+            setFollowUpFilter(val);
+            setPage(1);
+          }}
+          assignedToFilter={assignedToFilter}
+          onAssignedToChange={(val) => {
+            setAssignedToFilter(val);
+            setPage(1);
+          }}
+          sourceFilter={sourceFilter}
+          onSourceChange={(val) => {
+            setSourceFilter(val);
+            setPage(1);
+          }}
+          sortBy={sortBy}
+          onSortByChange={(val) => {
+            setSortBy(val);
+            setPage(1);
+          }}
+          uniqueSources={uniqueSources}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={handleResetFilters}
+          loading={loading}
+          meta={meta}
+        />
 
         {/* Warm-toned Zebra Striped Table Card */}
-        <div className="rounded-2xl border border-stone-200/90 bg-[#FCFBF8] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-x-auto scrollbar-thin scrollbar-thumb-stone-300 scrollbar-track-stone-100">
+        <div className="rounded-xl border border-stone-200/80 bg-[#FCFBF8] shadow-2xs overflow-x-auto scrollbar-thin scrollbar-thumb-stone-300 scrollbar-track-stone-100">
           <Table className="min-w-[920px] lg:min-w-0 lg:w-full lg:table-fixed">
             <TableHeader>
               <TableRow className="border-b border-stone-200 bg-oatmeal-200/60 hover:bg-oatmeal-200/60">
-                <TableHead className="lg:w-[23%] h-11 px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
+                <TableHead className="lg:w-[23%] h-11 px-3 py-3 text-xs font-semibold text-stone-600">
                   Lead / Business
                 </TableHead>
-                <TableHead className="lg:w-[13%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
+                <TableHead className="lg:w-[13%] h-11 px-2.5 py-3 text-xs font-semibold text-stone-600">
                   Status
                 </TableHead>
-                <TableHead className="lg:w-[16%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
-                  Contact Coordinates
+                <TableHead className="lg:w-[16%] h-11 px-2.5 py-3 text-xs font-semibold text-stone-600">
+                  Contact
                 </TableHead>
-                <TableHead className="lg:w-[16%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
-                  Priority &amp; Follow-Up
+                <TableHead className="lg:w-[16%] h-11 px-2.5 py-3 text-xs font-semibold text-stone-600">
+                  Priority &amp; follow-up
                 </TableHead>
-                <TableHead className="lg:w-[12%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
-                  Dealt By
+                <TableHead className="lg:w-[12%] h-11 px-2.5 py-3 text-xs font-semibold text-stone-600">
+                  Dealt by
                 </TableHead>
-                <TableHead className="lg:w-[14%] h-11 px-2.5 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600">
-                  Website / Opp
+                <TableHead className="lg:w-[14%] h-11 px-2.5 py-3 text-xs font-semibold text-stone-600">
+                  Website
                 </TableHead>
-                <TableHead className="lg:w-[6%] h-11 px-2 py-3 text-[11px] font-semibold uppercase tracking-wider text-stone-600 text-center">
-                  Act
+                <TableHead className="lg:w-[6%] h-11 px-2 py-3 text-xs font-semibold text-stone-600 text-center">
+                  Actions
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -1221,18 +947,18 @@ export default function LeadsDashboard({
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-stone-400 italic">
+                            <span className="text-[11px] text-stone-400">
                               No email
                             </span>
                           )}
 
                           {lead.phone ? (
-                            <div className="flex items-center gap-1.5 text-stone-600 text-[11px] truncate">
+                            <div className="flex items-center gap-1.5 text-stone-600 text-[11px] truncate tabular-nums">
                               <Phone className="h-3 w-3 text-stone-400 shrink-0" />
                               <span>{lead.phone}</span>
                             </div>
                           ) : (
-                            <span className="text-[11px] text-stone-400 italic">
+                            <span className="text-[11px] text-stone-400">
                               No phone
                             </span>
                           )}
@@ -1365,7 +1091,7 @@ export default function LeadsDashboard({
                                       </span>
                                     )
                                   ) : (
-                                    <span className="text-stone-400 italic group-hover:text-botanical-700">
+                                    <span className="text-stone-400 group-hover:text-botanical-700">
                                       + Set follow-up
                                     </span>
                                   )}
@@ -1375,12 +1101,12 @@ export default function LeadsDashboard({
                             <PopoverContent
                               align="start"
                               sideOffset={4}
-                              className="p-3 w-auto bg-[#FCFBF8] border border-stone-200/90 rounded-2xl shadow-xl max-w-xs"
+                              className="p-3 w-auto bg-[#FCFBF8] border border-stone-200/90 rounded-xl shadow-lg max-w-xs"
                             >
                               <div className="space-y-3">
                                 <div className="flex items-center justify-between border-b border-stone-100 pb-2 px-1">
-                                  <span className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
-                                    Set Follow-Up
+                                  <span className="text-xs font-medium text-stone-600">
+                                    Set follow-up
                                   </span>
                                   {lead.followUpDate && (
                                     <button
@@ -1635,7 +1361,7 @@ export default function LeadsDashboard({
                               <Target className="h-2.5 w-2.5 text-terracotta-600 shrink-0" />
                               Potential Client
                             </span>
-                            <span className="text-[10px] text-stone-400 italic pl-1">
+                            <span className="text-[10px] text-stone-400 pl-1">
                               No website
                             </span>
                           </div>
