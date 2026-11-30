@@ -7,8 +7,12 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Lead } from "@/types";
 import { usePatch } from "@/hooks";
+import api from "@/lib/axios";
+import { useQueryClient } from "@tanstack/react-query";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import {
   Mail,
@@ -28,6 +32,7 @@ import {
   Clock,
   Pin,
   ChevronDown,
+  Pencil,
   Trash2,
 } from "lucide-react";
 import {
@@ -52,9 +57,38 @@ export function LeadDetailSheet({
   onLeadUpdated,
   onDeleteLead,
 }: LeadDetailSheetProps) {
+  const queryClient = useQueryClient();
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showOlderNotes, setShowOlderNotes] = useState(false);
   const [localWhatsapp, setLocalWhatsapp] = useState<string>("");
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState("");
+  const [isUpdatingNote, setIsUpdatingNote] = useState(false);
+
+  const handleSaveEditNote = async (noteId: string) => {
+    if (!editingContent.trim() || !lead) return;
+    setIsUpdatingNote(true);
+    try {
+      const res = await api.patch(`/leads/${lead.leadId}/notes/${noteId}`, {
+        content: editingContent.trim(),
+      });
+      const updatedLead = res.data?.data || res.data;
+      if (updatedLead && typeof updatedLead === "object" && updatedLead.notes) {
+        onLeadUpdated?.(updatedLead);
+      } else {
+        const mapped = (lead.notes || []).map((n) =>
+          n.noteId === noteId ? { ...n, content: editingContent.trim() } : n
+        );
+        onLeadUpdated?.({ ...lead, notes: mapped });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/search-groups"] });
+      setEditingNoteId(null);
+      setEditingContent("");
+    } finally {
+      setIsUpdatingNote(false);
+    }
+  };
 
   const { mutateAsync: updateLeadMutation, isPending: isSavingWhatsapp } =
     usePatch("/leads", {
@@ -704,9 +738,22 @@ export function LeadDetailSheet({
                       <Pin className="h-3 w-3 text-botanical-700" />
                       Latest Touchpoint
                     </span>
-                    <span className="text-[11px] font-medium text-stone-400">
-                      {formatDate(latestNote.createdAt)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-medium text-stone-400">
+                        {formatDate(latestNote.createdAt)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingNoteId(latestNote.noteId);
+                          setEditingContent(latestNote.content);
+                        }}
+                        className="text-stone-400 hover:text-botanical-800 transition-colors cursor-pointer p-0.5"
+                        title="Edit activity"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2 mb-2.5">
@@ -720,9 +767,43 @@ export function LeadDetailSheet({
                     </div>
                   </div>
 
-                  <p className="text-xs text-stone-800 whitespace-pre-wrap leading-relaxed pl-2.5 border-l-2 border-botanical-500 font-medium bg-oatmeal-100/40 p-2 rounded-r-lg">
-                    {latestNote.content}
-                  </p>
+                  {editingNoteId === latestNote.noteId ? (
+                    <div className="space-y-2 pt-1">
+                      <Textarea
+                        value={editingContent}
+                        onChange={(e) => setEditingContent(e.target.value)}
+                        rows={2}
+                        className="text-xs bg-white"
+                      />
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setEditingNoteId(null);
+                            setEditingContent("");
+                          }}
+                          className="h-7 text-xs"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isUpdatingNote || !editingContent.trim()}
+                          onClick={() => handleSaveEditNote(latestNote.noteId)}
+                          className="h-7 text-xs bg-botanical-800 text-white"
+                        >
+                          {isUpdatingNote ? "Saving..." : "Save"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-stone-800 whitespace-pre-wrap leading-relaxed pl-2.5 border-l-2 border-botanical-500 font-medium bg-oatmeal-100/40 p-2 rounded-r-lg">
+                      {latestNote.content}
+                    </p>
+                  )}
                 </div>
 
                 {/* Collapsible Container for Older Notes */}
@@ -755,11 +836,58 @@ export function LeadDetailSheet({
                               <span className="font-semibold text-stone-700">
                                 {note.createdBy?.name || "Team Member"}
                               </span>
-                              <span>{formatDate(note.createdAt)}</span>
+                              <div className="flex items-center gap-2">
+                                <span>{formatDate(note.createdAt)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingNoteId(note.noteId);
+                                    setEditingContent(note.content);
+                                  }}
+                                  className="text-stone-400 hover:text-botanical-800 transition-colors cursor-pointer p-0.5"
+                                  title="Edit activity"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
-                            <p className="text-stone-600 whitespace-pre-wrap leading-relaxed">
-                              {note.content}
-                            </p>
+                            {editingNoteId === note.noteId ? (
+                              <div className="space-y-2 pt-1">
+                                <Textarea
+                                  value={editingContent}
+                                  onChange={(e) => setEditingContent(e.target.value)}
+                                  rows={2}
+                                  className="text-xs bg-white"
+                                />
+                                <div className="flex justify-end gap-1.5">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setEditingNoteId(null);
+                                      setEditingContent("");
+                                    }}
+                                    className="h-7 text-xs"
+                                  >
+                                    Cancel
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    disabled={isUpdatingNote || !editingContent.trim()}
+                                    onClick={() => handleSaveEditNote(note.noteId)}
+                                    className="h-7 text-xs bg-botanical-800 text-white"
+                                  >
+                                    {isUpdatingNote ? "Saving..." : "Save"}
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-stone-600 whitespace-pre-wrap leading-relaxed">
+                                {note.content}
+                              </p>
+                            )}
                           </div>
                         ))}
                       </div>

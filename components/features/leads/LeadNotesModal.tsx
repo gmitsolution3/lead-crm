@@ -12,13 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Lead, LeadNote } from "@/types";
 import { useSession } from "@/lib/auth-client";
-import { usePost, useDelete, usePatch } from "@/hooks";
+import { usePost } from "@/hooks";
 import { formatDate } from "@/lib/utils";
+import api from "@/lib/axios";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   MessageSquare,
   Clock,
   Send,
-  Trash2,
+  Pencil,
   PhoneCall,
   User,
   AlertCircle,
@@ -46,15 +48,8 @@ export function LeadNotesModal({
 
   const endpoint = `/leads/${lead?.leadId || ""}/notes`;
 
-  // Hooks for adding and deleting notes
+  // Hook for adding notes
   const { mutateAsync: addNoteMutation, isPending: isAdding } = usePost(
-    endpoint,
-    {
-      invalidateQueries: [["/leads"], ["/search-groups"]],
-    }
-  );
-
-  const { mutateAsync: deleteNoteMutation, isPending: isDeleting } = useDelete(
     endpoint,
     {
       invalidateQueries: [["/leads"], ["/search-groups"]],
@@ -99,24 +94,38 @@ export function LeadNotesModal({
     }
   };
 
-  const handleDeleteNote = async (noteId: string) => {
+  const queryClient = useQueryClient();
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState("");
+  const [isUpdatingNote, setIsUpdatingNote] = useState(false);
+
+  const handleSaveEditNote = async (noteId: string) => {
+    if (!editingContent.trim() || !lead) return;
     setErrorMsg(null);
+    setIsUpdatingNote(true);
     try {
-      const res = await deleteNoteMutation(noteId);
-      const updatedLead = res?.data || res;
+      const res = await api.patch(`/leads/${lead.leadId}/notes/${noteId}`, {
+        content: editingContent.trim(),
+      });
+      const updatedLead = res.data?.data || res.data;
       if (updatedLead && typeof updatedLead === "object" && updatedLead.notes) {
         onLeadUpdated?.(updatedLead);
       } else {
-        const filtered = (lead.notes || []).filter((n) => n.noteId !== noteId);
-        onLeadUpdated?.({ ...lead, notes: filtered });
+        const mapped = (lead.notes || []).map((n) =>
+          n.noteId === noteId ? { ...n, content: editingContent.trim() } : n
+        );
+        onLeadUpdated?.({ ...lead, notes: mapped });
       }
+      queryClient.invalidateQueries({ queryKey: ["/leads"] });
+      queryClient.invalidateQueries({ queryKey: ["/search-groups"] });
+      setEditingNoteId(null);
+      setEditingContent("");
     } catch (err: any) {
-      console.error("Failed to delete note:", err);
       setErrorMsg(
-        err?.response?.data?.message ||
-        err?.message ||
-        "Failed to delete note."
+        err?.response?.data?.message || err?.message || "Failed to update note."
       );
+    } finally {
+      setIsUpdatingNote(false);
     }
   };
 
@@ -249,19 +258,57 @@ export function LeadNotesModal({
                         {formatDate(note.createdAt)}
                       </span>
                       <button
-                        onClick={() => handleDeleteNote(note.noteId)}
-                        disabled={isDeleting}
-                        className="opacity-0 group-hover:opacity-100 text-stone-400 hover:text-terracotta-700 transition-opacity cursor-pointer p-0.5"
-                        title="Delete note"
+                        type="button"
+                        onClick={() => {
+                          setEditingNoteId(note.noteId);
+                          setEditingContent(note.content);
+                        }}
+                        disabled={isUpdatingNote}
+                        className="text-stone-400 hover:text-botanical-800 transition-colors cursor-pointer p-0.5"
+                        title="Edit note"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Pencil className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  <p className="text-stone-700 whitespace-pre-wrap leading-relaxed pl-6">
-                    {note.content}
-                  </p>
+                  {editingNoteId === note.noteId ? (
+                    <div className="pl-6 space-y-2 pt-1">
+                      <Textarea
+                        value={editingContent}
+                        onChange={(e) => setEditingContent(e.target.value)}
+                        rows={2}
+                        className="text-xs bg-white"
+                      />
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setEditingNoteId(null);
+                            setEditingContent("");
+                          }}
+                          className="h-7 text-xs"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isUpdatingNote || !editingContent.trim()}
+                          onClick={() => handleSaveEditNote(note.noteId)}
+                          className="h-7 text-xs bg-botanical-800 text-white"
+                        >
+                          {isUpdatingNote ? "Saving..." : "Save"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-stone-700 whitespace-pre-wrap leading-relaxed pl-6">
+                      {note.content}
+                    </p>
+                  )}
                 </div>
               ))
             )}
