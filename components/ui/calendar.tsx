@@ -23,14 +23,14 @@ export function Calendar({
         root: `${defaultClassNames.root} w-full`,
         months: "relative flex flex-col sm:flex-row gap-4",
         month: "space-y-3",
-        month_caption: "flex justify-center items-center h-8 relative px-8",
-        caption_label: "text-xs font-bold text-botanical-900 tracking-tight",
-        nav: "flex items-center gap-1",
+        month_caption: "flex justify-center items-center h-8 relative px-8 pointer-events-none",
+        caption_label: "text-xs font-bold text-botanical-900 tracking-tight pointer-events-auto",
+        nav: "flex items-center gap-1 z-20",
         button_previous: cn(
-          "absolute left-1 top-0 h-7 w-7 rounded-lg border border-stone-200 bg-paper/90 text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/80 transition-colors flex items-center justify-center cursor-pointer shadow-2xs"
+          "absolute left-1 top-0 z-20 h-7 w-7 rounded-lg border border-stone-200 bg-paper/90 text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/80 transition-colors flex items-center justify-center cursor-pointer shadow-2xs"
         ),
         button_next: cn(
-          "absolute right-1 top-0 h-7 w-7 rounded-lg border border-stone-200 bg-paper/90 text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/80 transition-colors flex items-center justify-center cursor-pointer shadow-2xs"
+          "absolute right-1 top-0 z-20 h-7 w-7 rounded-lg border border-stone-200 bg-paper/90 text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/80 transition-colors flex items-center justify-center cursor-pointer shadow-2xs"
         ),
         month_grid: "w-full border-collapse space-y-1",
         weekdays: "flex justify-between border-b border-stone-100 pb-1 mb-1",
