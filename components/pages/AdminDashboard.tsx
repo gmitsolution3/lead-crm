@@ -17,11 +17,7 @@ import {
   Award,
   Check,
   DollarSign,
-  ExternalLink,
-  Globe,
   Loader2,
-  Mail,
-  Phone,
   PieChart,
   Search,
   ShieldCheck,
@@ -43,7 +39,7 @@ export default function AdminDashboard({
   user,
 }: AdminDashboardProps) {
   const router = useRouter();
-  const { data: session } = useSession();
+  useSession();
 
   // Timeframe selector for outreach trend analytics
   const [adminTimeframe, setAdminTimeframe] =
@@ -71,11 +67,6 @@ export default function AdminDashboard({
   const [pipelineLead, setPipelineLead] = useState<Lead | null>(null);
   const [isPipelineModalOpen, setIsPipelineModalOpen] =
     useState(false);
-
-  const handleSelectLead = (lead: Lead) => {
-    setSelectedLead(lead);
-    setIsSheetOpen(true);
-  };
 
   // Safe fallback values from backend aggregation
   const dailyTarget = adminData?.dailyTarget || 25;

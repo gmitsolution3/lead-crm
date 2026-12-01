@@ -22,7 +22,6 @@ import {
   Send,
   Pencil,
   PhoneCall,
-  User,
   AlertCircle,
   Loader2,
   Calendar,
@@ -55,6 +54,11 @@ export function LeadNotesModal({
       invalidateQueries: [["/leads"], ["/search-groups"]],
     }
   );
+
+  const queryClient = useQueryClient();
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState("");
+  const [isUpdatingNote, setIsUpdatingNote] = useState(false);
 
   if (!lead) return null;
 
@@ -93,11 +97,6 @@ export function LeadNotesModal({
       );
     }
   };
-
-  const queryClient = useQueryClient();
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [editingContent, setEditingContent] = useState("");
-  const [isUpdatingNote, setIsUpdatingNote] = useState(false);
 
   const handleSaveEditNote = async (noteId: string) => {
     if (!editingContent.trim() || !lead) return;

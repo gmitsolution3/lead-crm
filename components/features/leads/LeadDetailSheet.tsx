@@ -24,8 +24,6 @@ import {
   ExternalLink,
   Calendar,
   Layers,
-  FileText,
-  Bookmark,
   Target,
   PhoneCall,
   UserCheck,

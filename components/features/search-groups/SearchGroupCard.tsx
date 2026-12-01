@@ -1,16 +1,12 @@
 "use client";
 
-import React from "react";
 import {
   FolderKanban,
-  Users,
   ArrowRight,
-  Target,
   Plus,
   Trash2,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchGroup } from "@/types";
 import { formatDate } from "@/lib/utils";

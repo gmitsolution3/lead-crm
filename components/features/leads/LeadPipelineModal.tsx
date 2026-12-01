@@ -25,7 +25,7 @@ import {
   isStatusTransitionAllowed,
 } from "@/lib/lead-pipeline";
 import { useSession } from "@/lib/auth-client";
-import { useDelete, usePatch, usePost } from "@/hooks";
+import { usePatch, usePost } from "@/hooks";
 import { formatDate } from "@/lib/utils";
 import api from "@/lib/axios";
 import { useQueryClient } from "@tanstack/react-query";
@@ -56,7 +56,6 @@ import {
   Equal,
   MessageSquare,
   Send,
-  Trash2,
 } from "lucide-react";
 
 interface LeadPipelineModalProps {
@@ -88,12 +87,6 @@ export function LeadPipelineModal({
 
   const notesEndpoint = `/leads/${lead?.leadId || ""}/notes`;
   const { mutateAsync: addNoteMutation, isPending: isAddingNote } = usePost(
-    notesEndpoint,
-    {
-      invalidateQueries: [["/leads"], ["/search-groups"]],
-    }
-  );
-  const { mutateAsync: deleteNoteMutation, isPending: isDeletingNote } = useDelete(
     notesEndpoint,
     {
       invalidateQueries: [["/leads"], ["/search-groups"]],
@@ -149,6 +142,11 @@ export function LeadPipelineModal({
       setSubmitError(null);
     }
   }, [lead, isOpen, resolveMode]);
+
+  const queryClient = useQueryClient();
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState("");
+  const [isUpdatingNote, setIsUpdatingNote] = useState(false);
 
   if (!lead) return null;
 
@@ -277,11 +275,6 @@ export function LeadPipelineModal({
       );
     }
   };
-
-  const queryClient = useQueryClient();
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [editingContent, setEditingContent] = useState("");
-  const [isUpdatingNote, setIsUpdatingNote] = useState(false);
 
   const handleSaveEditNote = async (noteId: string) => {
     if (!editingContent.trim() || !lead) return;

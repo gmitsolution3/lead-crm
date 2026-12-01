@@ -10,7 +10,6 @@ import { LeadPipelineModal } from "@/components/features/leads/LeadPipelineModal
 import { LeadStatusModal } from "@/components/features/leads/LeadStatusModal";
 import { LeadTableSkeletonRows } from "@/components/features/leads/LeadTableSkeleton";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { DeleteConfirmModal } from "@/components/ui/delete-confirm-modal";
 import {
@@ -21,20 +20,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -45,46 +36,29 @@ import {
 } from "@/components/ui/table";
 import { useDelete, useFetch, usePatch } from "@/hooks";
 import { useSession } from "@/lib/auth-client";
-import { isStatusTransitionAllowed } from "@/lib/lead-pipeline";
 import { cn, formatShortDateTime } from "@/lib/utils";
 import type { LeadPriority, LeadStatus, User } from "@/types";
 import { Lead, SearchGroup } from "@/types";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle,
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
-  ArrowUpDown,
-  Ban,
   Calendar as CalendarIcon,
   CheckCircle2,
-  CircleDot,
   Clock,
-  Download,
   Equal,
   ExternalLink,
   Eye,
-  Filter,
   FilterX,
-  Flame,
   Globe,
-  Loader2,
   Mail,
-  MessageSquare,
   MoreHorizontal,
   Phone,
-  PhoneCall,
   Plus,
-  ScanSearch,
   RotateCcw,
-  Search,
   Target,
   Trash2,
-  Trophy,
-  UserCheck,
   Users,
-  UserX,
 } from "lucide-react";
 import {
   usePathname,
@@ -443,48 +417,6 @@ export default function LeadsDashboard({
   const { mutateAsync: updateLeadMutation } = usePatch("/leads", {
     invalidateQueries: [["/search-groups"], ["/leads"]],
   });
-
-  // Quick 1-click status change from table row
-  const handleQuickStatusChange = async (
-    leadId: string,
-    newStatus: LeadStatus,
-  ) => {
-    const currentLead = leads.find((l) => l.leadId === leadId);
-    if (
-      currentLead &&
-      !isStatusTransitionAllowed(currentLead.status, newStatus)
-    ) {
-      setSyncFeedback(
-        `Cannot change status from "${(currentLead.status || "uncontacted").replace("_", " ")}" to "${newStatus.replace("_", " ")}"`,
-      );
-      setTimeout(() => setSyncFeedback(null), 3500);
-      return;
-    }
-
-    try {
-      await updateLeadMutation({
-        id: leadId,
-        data: {
-          status: newStatus,
-          groupId: targetGroupId,
-          updatedBy: session?.user
-            ? {
-                userId: session.user.id,
-                name: session.user.name,
-                email: session.user.email,
-              }
-            : undefined,
-        },
-      });
-      refetchLeads();
-      setSyncFeedback(
-        `Status updated to "${newStatus.replace("_", " ")}"`,
-      );
-      setTimeout(() => setSyncFeedback(null), 2500);
-    } catch (err) {
-      console.error("Failed to update status:", err);
-    }
-  };
 
   // Quick 1-click priority change from table row
   const handleQuickPriorityChange = async (

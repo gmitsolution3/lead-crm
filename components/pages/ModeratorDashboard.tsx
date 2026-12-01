@@ -20,10 +20,7 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  ExternalLink,
   Flame,
-  Globe,
-  Mail,
   Phone,
   PhoneCall,
   PhoneForwarded,
@@ -48,7 +45,6 @@ export default function ModeratorDashboard({
   // Dedicated database-driven moderator dashboard endpoint
   const {
     data: dashboardResponse,
-    isLoading,
     refetch: refetchDashboard,
   } = useFetch<any>("/dashboard/moderator", {
     userId: effectiveUser?.id,
