@@ -43,7 +43,9 @@ export interface Lead {
   source: string;
   name: string;
   phone: string;
+  additionalPhones?: string[];
   email: string;
+  additionalEmails?: string[];
   website: string;
   address?: string;
   facebook?: string;

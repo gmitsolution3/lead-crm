@@ -9,6 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { LeadContactInfoSection } from "./LeadContactInfoSection";
 import { Lead } from "@/types";
 import { usePatch } from "@/hooks";
 import api from "@/lib/axios";
@@ -370,74 +371,11 @@ export function LeadDetailSheet({
           )}
 
           {/* Section: Direct Contact Essentials */}
-          <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-botanical-800 mb-3 flex items-center gap-2">
-              <Phone className="h-3.5 w-3.5 text-botanical-600" />
-              Contact Coordinates
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Phone */}
-              <div className="rounded-xl border border-stone-200 bg-paper p-3 flex items-center justify-between shadow-sm">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sage-100 text-botanical-800">
-                    <Phone className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-stone-500">
-                      Phone Number
-                    </p>
-                    <p className="text-xs font-medium text-stone-800 truncate">
-                      {lead.phone || "Not extracted"}
-                    </p>
-                  </div>
-                </div>
-                {lead.phone && (
-                  <button
-                    onClick={() => copyToClipboard(lead.phone, "phone")}
-                    className="text-stone-400 hover:text-botanical-700 cursor-pointer p-1"
-                    title="Copy phone"
-                  >
-                    {copiedField === "phone" ? (
-                      <Check className="h-3.5 w-3.5 text-sage-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                )}
-              </div>
-
-              {/* Email */}
-              <div className="rounded-xl border border-stone-200 bg-paper p-3 flex items-center justify-between shadow-sm">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sage-100 text-botanical-800">
-                    <Mail className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-stone-500">
-                      Email Address
-                    </p>
-                    <p className="text-xs font-medium text-stone-800 truncate">
-                      {lead.email || "Not extracted"}
-                    </p>
-                  </div>
-                </div>
-                {lead.email && (
-                  <button
-                    onClick={() => copyToClipboard(lead.email, "email")}
-                    className="text-stone-400 hover:text-botanical-700 cursor-pointer p-1"
-                    title="Copy email"
-                  >
-                    {copiedField === "email" ? (
-                      <Check className="h-3.5 w-3.5 text-sage-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          <LeadContactInfoSection
+            lead={lead}
+            copiedField={copiedField}
+            onCopy={copyToClipboard}
+          />
 
           {/* Section: Digital Presence & Location */}
           <div>

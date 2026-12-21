@@ -1,6 +1,7 @@
 "use client";
 
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
+import { EditLeadInfoModal } from "@/components/features/leads/EditLeadInfoModal";
 import { LeadsHeader } from "@/components/features/leads/LeadsHeader";
 import { LeadsFilters } from "@/components/features/leads/LeadsFilters";
 import { BulkEmailModal } from "@/components/features/leads/BulkEmailModal";
@@ -53,6 +54,7 @@ import {
   Globe,
   Mail,
   MoreHorizontal,
+  Pencil,
   Phone,
   Plus,
   RotateCcw,
@@ -210,6 +212,8 @@ export default function LeadsDashboard({
   const decodedId = decodeURIComponent(groupId || "");
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [isBulkEmailOpen, setIsBulkEmailOpen] = useState(false);
+  const [leadToEditInfo, setLeadToEditInfo] = useState<Lead | null>(null);
+  const [isEditInfoOpen, setIsEditInfoOpen] = useState(false);
 
   // 1. Fetch search group metadata & DB-computed metrics
   const {
@@ -851,13 +855,11 @@ export default function LeadsDashboard({
                       </TableCell>
 
                       {/* Status Column with Inline Quick Dropdown */}
-                      <TableCell
-                        className="px-4 py-3.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <TableCell className="px-4 py-3.5">
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setStatusModalLead(lead);
                             setIsStatusModalOpen(true);
                           }}
@@ -898,10 +900,7 @@ export default function LeadsDashboard({
                       </TableCell>
 
                       {/* Priority & Follow-Up with Direct Calendar Popover */}
-                      <TableCell
-                        className="px-4 py-3.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <TableCell className="px-4 py-3.5">
                         <div className="flex flex-col gap-1 text-xs">
                           <div className="flex items-center gap-1.5">
                             <DropdownMenu>
@@ -909,6 +908,7 @@ export default function LeadsDashboard({
                                 render={
                                   <button
                                     type="button"
+                                    onClick={(e) => e.stopPropagation()}
                                     className="cursor-pointer focus:outline-none focus:ring-1 focus:ring-botanical-500/40 rounded transition-transform active:scale-95"
                                     title="Click to change Priority"
                                   >
@@ -918,6 +918,7 @@ export default function LeadsDashboard({
                               />
                               <DropdownMenuContent
                                 align="start"
+                                onClick={(e) => e.stopPropagation()}
                                 className="w-32 p-1 bg-[#FCFBF8] border-stone-200 shadow-md text-xs"
                               >
                                 <DropdownMenuItem
@@ -998,6 +999,7 @@ export default function LeadsDashboard({
                               render={
                                 <button
                                   type="button"
+                                  onClick={(e) => e.stopPropagation()}
                                   className="inline-flex items-center gap-1.5 text-[11px] rounded-md px-1.5 py-0.5 -ml-1 text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/70 transition-colors cursor-pointer group text-left border border-transparent hover:border-stone-200/70"
                                   title="Click to update follow-up date and time"
                                 >
@@ -1033,6 +1035,7 @@ export default function LeadsDashboard({
                             <PopoverContent
                               align="start"
                               sideOffset={4}
+                              onClick={(e) => e.stopPropagation()}
                               className="p-3 w-auto bg-[#FCFBF8] border border-stone-200/90 rounded-xl shadow-lg max-w-xs"
                             >
                               <div className="space-y-3">
@@ -1301,15 +1304,13 @@ export default function LeadsDashboard({
                       </TableCell>
 
                       {/* Actions Menu Column */}
-                      <TableCell
-                        className="px-3 py-3.5 text-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <TableCell className="px-3 py-3.5 text-center">
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             render={
                               <button
                                 type="button"
+                                onClick={(e) => e.stopPropagation()}
                                 className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/70 transition-colors cursor-pointer outline-none focus:ring-1 focus:ring-botanical-500 mx-auto"
                                 title="Lead options"
                               >
@@ -1319,6 +1320,7 @@ export default function LeadsDashboard({
                           />
                           <DropdownMenuContent
                             align="end"
+                            onClick={(e) => e.stopPropagation()}
                             className="w-52 p-1 text-xs"
                           >
                             <DropdownMenuItem
@@ -1329,6 +1331,16 @@ export default function LeadsDashboard({
                             >
                               <Eye className="h-3.5 w-3.5 text-stone-500" />
                               <span>View Details</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => {
+                                setLeadToEditInfo(lead);
+                                setIsEditInfoOpen(true);
+                              }}
+                              className="gap-2 cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5 text-botanical-700" />
+                              <span>Edit Lead Info</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => handleOpenPipeline(lead)}
@@ -1400,6 +1412,23 @@ export default function LeadsDashboard({
           setSelectedLeadForPipeline(updated);
           refetchLeads();
           refetchGroup();
+        }}
+      />
+
+      {/* Update Lead Contact & Business Info Modal */}
+      <EditLeadInfoModal
+        lead={leadToEditInfo}
+        isOpen={isEditInfoOpen}
+        onClose={() => {
+          setIsEditInfoOpen(false);
+          setLeadToEditInfo(null);
+        }}
+        onLeadUpdated={(updated) => {
+          setLeadToEditInfo(updated);
+          refetchLeads();
+          refetchGroup();
+          setSyncFeedback("Lead info updated successfully");
+          setTimeout(() => setSyncFeedback(null), 2500);
         }}
       />
 
