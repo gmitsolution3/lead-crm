@@ -2,8 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, MessageCircle } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -43,17 +54,34 @@ const extractWhatsAppDigits = (raw: string): string => {
   return trimmed.replace(/\D/g, "");
 };
 
+const whatsappMessageSchema = z
+  .object({
+    selectedPhone: z.string().min(1),
+    customPhone: z.string().trim(),
+    message: z.string().trim().min(1, "Please enter a message to send."),
+  })
+  .superRefine((val, ctx) => {
+    const target =
+      val.selectedPhone === "__custom__" ? val.customPhone : val.selectedPhone;
+    if (!extractWhatsAppDigits(target)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Please select or enter a valid phone / WhatsApp number.",
+        path: [val.selectedPhone === "__custom__" ? "customPhone" : "selectedPhone"],
+      });
+    }
+  });
+
+type WhatsAppMessageValues = z.infer<typeof whatsappMessageSchema>;
+
 export function WhatsAppMessageModal({
   lead,
   isOpen,
   onClose,
   onSent,
 }: WhatsAppMessageModalProps) {
-  const [selectedPhone, setSelectedPhone] = useState("");
-  const [customPhone, setCustomPhone] = useState("");
   const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
-  const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -69,56 +97,63 @@ export function WhatsAppMessageModal({
     return Array.from(new Set(rawList));
   }, [lead]);
 
+  const form = useForm<WhatsAppMessageValues>({
+    resolver: zodResolver(whatsappMessageSchema),
+    defaultValues: {
+      selectedPhone: "__custom__",
+      customPhone: "",
+      message: "",
+    },
+  });
+
   useEffect(() => {
     if (!isOpen || !lead) return;
-    setSelectedPhone(phoneOptions[0] || "__custom__");
-    setCustomPhone("");
+    form.reset({
+      selectedPhone: phoneOptions[0] || "__custom__",
+      customPhone: "",
+      message: "",
+    });
     setSelectedTemplateId("");
-    setMessage("");
     setErrorMsg(null);
 
     api
       .get("/whatsapp-templates")
       .then((res) => setTemplates(res.data?.data || []))
       .catch(() => setTemplates([]));
-  }, [isOpen, lead?.leadId, phoneOptions]);
+  }, [isOpen, lead?.leadId, phoneOptions, form, lead]);
 
   if (!lead) return null;
 
-  const targetPhone =
-    selectedPhone === "__custom__" ? customPhone.trim() : selectedPhone;
+  const selectedPhone = form.watch("selectedPhone");
 
   const handleAppendTemplate = (tplId: string) => {
     setSelectedTemplateId(tplId);
     const tpl = templates.find((t) => t._id === tplId);
     if (!tpl) return;
     const filled = tpl.content.replace(/\{\{name\}\}/g, lead.name || "there");
-    setMessage((prev) =>
+    const prev = form.getValues("message") || "";
+    form.setValue(
+      "message",
       prev.trim() ? `${prev.trimEnd()}\n\n${filled}` : filled,
+      { shouldValidate: true },
     );
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: WhatsAppMessageValues) => {
     setErrorMsg(null);
-
+    const targetPhone =
+      values.selectedPhone === "__custom__"
+        ? values.customPhone.trim()
+        : values.selectedPhone;
     const digits = extractWhatsAppDigits(targetPhone);
-    if (!digits) {
-      setErrorMsg("Please select or enter a valid phone / WhatsApp number.");
-      return;
-    }
-    if (!message.trim()) {
-      setErrorMsg("Please enter a message to send.");
-      return;
-    }
 
-    const url = `https://wa.me/${digits}?text=${encodeURIComponent(message.trim())}`;
+    const url = `https://wa.me/${digits}?text=${encodeURIComponent(values.message.trim())}`;
     window.open(url, "_blank", "noopener,noreferrer");
 
     setSubmitting(true);
     try {
       await api.post(`/leads/${lead.leadId}/notes`, {
-        content: `WhatsApp message to ${targetPhone}: "${message.trim()}"`,
+        content: `WhatsApp message to ${targetPhone}: "${values.message.trim()}"`,
       });
       onSent?.();
       onClose();
@@ -150,124 +185,160 @@ export function WhatsAppMessageModal({
           </SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSend} className="space-y-4 pt-5">
-          {/* Phone Number Selection */}
-          <div className="space-y-2">
-            <label className="block text-xs font-medium text-stone-700">
-              WhatsApp / Phone Number
-            </label>
-            {phoneOptions.length > 0 ? (
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-5">
+            {/* Phone Number Selection */}
+            <div className="space-y-2">
+              {phoneOptions.length > 0 && (
+                <FormField
+                  control={form.control}
+                  name="selectedPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-medium text-stone-700">
+                        WhatsApp / Phone Number
+                      </FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={(val) => field.onChange(val || "__custom__")}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="h-9 text-xs bg-white border-stone-200 rounded-lg">
+                            <SelectValue placeholder="Choose phone number" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {phoneOptions.map((ph) => (
+                            <SelectItem key={ph} value={ph}>
+                              {ph}
+                            </SelectItem>
+                          ))}
+                          <SelectItem value="__custom__">
+                            Enter another number...
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {(phoneOptions.length === 0 || selectedPhone === "__custom__") && (
+                <FormField
+                  control={form.control}
+                  name="customPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      {phoneOptions.length === 0 && (
+                        <FormLabel className="text-xs font-medium text-stone-700">
+                          WhatsApp / Phone Number
+                        </FormLabel>
+                      )}
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="tel"
+                          placeholder="8801712345678"
+                          className="h-9 text-xs bg-white"
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+              )}
+              <p className="text-[11px] text-stone-400">
+                Include country code without + or spaces for best results (e.g.
+                8801...).
+              </p>
+            </div>
+
+            {/* Append Template by Name */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-medium text-stone-700">
+                  Append Template
+                </label>
+                <Link
+                  href="/whatsapp-templates"
+                  onClick={onClose}
+                  className="text-[11px] font-medium text-botanical-700 hover:underline"
+                >
+                  Manage templates
+                </Link>
+              </div>
               <Select
-                value={selectedPhone}
-                onValueChange={(val) => setSelectedPhone(val || "__custom__")}
+                value={selectedTemplateId}
+                onValueChange={(val) => val && handleAppendTemplate(val)}
               >
                 <SelectTrigger className="h-9 text-xs bg-white border-stone-200 rounded-lg">
-                  <SelectValue placeholder="Choose phone number" />
+                  <SelectValue
+                    placeholder={
+                      templates.length > 0
+                        ? "Select a template to append..."
+                        : "No templates saved yet"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  {phoneOptions.map((ph) => (
-                    <SelectItem key={ph} value={ph}>
-                      {ph}
+                  {templates.map((tpl) => (
+                    <SelectItem key={tpl._id} value={tpl._id}>
+                      {tpl.name}
                     </SelectItem>
                   ))}
-                  <SelectItem value="__custom__">
-                    Enter another number...
-                  </SelectItem>
                 </SelectContent>
               </Select>
-            ) : null}
-
-            {(phoneOptions.length === 0 || selectedPhone === "__custom__") && (
-              <Input
-                type="tel"
-                value={customPhone}
-                onChange={(e) => setCustomPhone(e.target.value)}
-                placeholder="8801712345678"
-                className="h-9 text-xs bg-white"
-              />
-            )}
-            <p className="text-[11px] text-stone-400">
-              Include country code without + or spaces for best results (e.g.
-              8801...).
-            </p>
-          </div>
-
-          {/* Append Template by Name */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-medium text-stone-700">
-                Append Template
-              </label>
-              <Link
-                href="/whatsapp-templates"
-                onClick={onClose}
-                className="text-[11px] font-medium text-botanical-700 hover:underline"
-              >
-                Manage templates
-              </Link>
             </div>
-            <Select
-              value={selectedTemplateId}
-              onValueChange={(val) => val && handleAppendTemplate(val)}
-            >
-              <SelectTrigger className="h-9 text-xs bg-white border-stone-200 rounded-lg">
-                <SelectValue
-                  placeholder={
-                    templates.length > 0
-                      ? "Select a template to append..."
-                      : "No templates saved yet"
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {templates.map((tpl) => (
-                  <SelectItem key={tpl._id} value={tpl._id}>
-                    {tpl.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
 
-          {/* Message Body */}
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-stone-700">
-              Message
-            </label>
-            <Textarea
-              rows={5}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder={`Hi ${lead.name}, ...`}
-              className="text-xs bg-white"
-            />
-          </div>
-
-          {errorMsg && <p className="text-xs text-rose-600">{errorMsg}</p>}
-
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-stone-200/70">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={onClose}
-              className="rounded-full h-10 px-5 text-sm"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={submitting}
-              className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm gap-2"
-            >
-              {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <MessageCircle className="h-4 w-4" />
+            {/* Message Body */}
+            <FormField
+              control={form.control}
+              name="message"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-medium text-stone-700">
+                    Message
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={5}
+                      placeholder={`Hi ${lead.name}, ...`}
+                      className="text-xs bg-white"
+                    />
+                  </FormControl>
+                  <FormMessage className="text-[11px]" />
+                </FormItem>
               )}
-              <span>Open WhatsApp &amp; Log</span>
-            </Button>
-          </div>
-        </form>
+            />
+
+            {errorMsg && <p className="text-xs text-rose-600">{errorMsg}</p>}
+
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-stone-200/70">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onClose}
+                className="rounded-full h-10 px-5 text-sm"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitting}
+                className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm gap-2"
+              >
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <MessageCircle className="h-4 w-4" />
+                )}
+                <span>Open WhatsApp &amp; Log</span>
+              </Button>
+            </div>
+          </form>
+        </Form>
       </SheetContent>
     </Sheet>
   );

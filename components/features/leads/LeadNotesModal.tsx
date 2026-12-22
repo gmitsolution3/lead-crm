@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import {
   Sheet,
   SheetContent,
@@ -9,6 +12,14 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { Lead, LeadNote } from "@/types";
 import { useSession } from "@/lib/auth-client";
@@ -35,6 +46,12 @@ interface LeadNotesModalProps {
   onLeadUpdated?: (updatedLead: Lead) => void;
 }
 
+const addNoteSchema = z.object({
+  content: z.string().trim().min(1, "Note content cannot be empty"),
+});
+
+type AddNoteValues = z.infer<typeof addNoteSchema>;
+
 export function LeadNotesModal({
   lead,
   isOpen,
@@ -42,7 +59,6 @@ export function LeadNotesModal({
   onLeadUpdated,
 }: LeadNotesModalProps) {
   const { data: session } = useSession();
-  const [newNoteContent, setNewNoteContent] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const endpoint = `/leads/${lead?.leadId || ""}/notes`;
@@ -60,18 +76,22 @@ export function LeadNotesModal({
   const [editingContent, setEditingContent] = useState("");
   const [isUpdatingNote, setIsUpdatingNote] = useState(false);
 
+  const noteForm = useForm<AddNoteValues>({
+    resolver: zodResolver(addNoteSchema),
+    defaultValues: { content: "" },
+  });
+
   if (!lead) return null;
 
   const notes: LeadNote[] = lead.notes || [];
+  const newNoteContent = noteForm.watch("content");
 
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newNoteContent.trim()) return;
+  const handleAddNote = async (values: AddNoteValues) => {
     setErrorMsg(null);
 
     try {
       const payload = {
-        content: newNoteContent.trim(),
+        content: values.content.trim(),
         groupId: lead.groupId,
         createdBy: session?.user
           ? {
@@ -87,7 +107,7 @@ export function LeadNotesModal({
       if (updatedLead && typeof updatedLead === "object" && updatedLead.notes) {
         onLeadUpdated?.(updatedLead);
       }
-      setNewNoteContent("");
+      noteForm.reset({ content: "" });
     } catch (err: any) {
       console.error("Failed to add activity note:", err);
       setErrorMsg(
@@ -181,41 +201,53 @@ export function LeadNotesModal({
         </div>
 
         {/* Add Note Input Area */}
-        <form onSubmit={handleAddNote} className="mt-4 space-y-2 shrink-0">
-          <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-            <Clock className="h-3.5 w-3.5 text-botanical-600" />
-            <span>Add New Activity / Conversation Note</span>
-          </label>
-          <Textarea
-            value={newNoteContent}
-            onChange={(e) => setNewNoteContent(e.target.value)}
-            rows={3}
-            placeholder="Log call summary, client feedback, objections, or deal agreements..."
-            className="w-full bg-paper border-stone-300 text-xs"
-          />
-          <div className="flex justify-between items-center pt-1">
-            <span className="text-[11px] text-stone-400">
-              Posting as: <strong className="text-stone-600">{session?.user?.name || "Agent"}</strong>
-            </span>
-            <Button
-              type="submit"
-              disabled={!newNoteContent.trim() || isAdding}
-              className="bg-botanical-800 hover:bg-botanical-900 text-white text-xs h-8.5 px-4 rounded-xl shadow-xs gap-1.5 font-semibold cursor-pointer"
-            >
-              {isAdding ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-sage-200" />
-                  <span>Posting...</span>
-                </>
-              ) : (
-                <>
-                  <Send className="h-3 w-3" />
-                  <span>Post Activity Note</span>
-                </>
+        <Form {...noteForm}>
+          <form onSubmit={noteForm.handleSubmit(handleAddNote)} className="mt-4 space-y-2 shrink-0">
+            <FormField
+              control={noteForm.control}
+              name="content"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-botanical-600" />
+                    <span>Add New Activity / Conversation Note</span>
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={3}
+                      placeholder="Log call summary, client feedback, objections, or deal agreements..."
+                      className="w-full bg-paper border-stone-300 text-xs"
+                    />
+                  </FormControl>
+                  <FormMessage className="text-[11px]" />
+                </FormItem>
               )}
-            </Button>
-          </div>
-        </form>
+            />
+            <div className="flex justify-between items-center pt-1">
+              <span className="text-[11px] text-stone-400">
+                Posting as: <strong className="text-stone-600">{session?.user?.name || "Agent"}</strong>
+              </span>
+              <Button
+                type="submit"
+                disabled={!newNoteContent.trim() || isAdding}
+                className="bg-botanical-800 hover:bg-botanical-900 text-white text-xs h-8.5 px-4 rounded-xl shadow-xs gap-1.5 font-semibold cursor-pointer"
+              >
+                {isAdding ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-sage-200" />
+                    <span>Posting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-3 w-3" />
+                    <span>Post Activity Note</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </Form>
 
         {/* Notes Activity Timeline */}
         <div className="mt-6 flex-1 flex flex-col space-y-3">

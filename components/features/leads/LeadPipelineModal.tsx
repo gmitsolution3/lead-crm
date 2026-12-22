@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import {
   Sheet,
   SheetContent,
@@ -9,6 +12,14 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,6 +78,64 @@ interface LeadPipelineModalProps {
   resolveMode?: boolean;
 }
 
+const LEAD_STATUS_VALUES = [
+  "uncontacted",
+  "called",
+  "call_later",
+  "interested",
+  "not_interested",
+  "converted",
+  "invalid",
+] as const;
+
+const LEAD_PRIORITY_VALUES = ["low", "medium", "high"] as const;
+
+const createPipelineSchema = (
+  currentStatus: LeadStatus,
+  requireResolutionNote: boolean,
+) =>
+  z
+    .object({
+      status: z.enum(LEAD_STATUS_VALUES),
+      priority: z.enum(LEAD_PRIORITY_VALUES),
+      dealValueInput: z.string(),
+      note: z.string().trim(),
+    })
+    .superRefine((val, ctx) => {
+      if (!isStatusTransitionAllowed(currentStatus, val.status)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Cannot update status from "${currentStatus.replace("_", " ")}" to "${val.status.replace("_", " ")}".`,
+          path: ["status"],
+        });
+      }
+      const needsNote =
+        requireResolutionNote ||
+        (val.status !== currentStatus && isNoteRequiredForStatus(val.status));
+      if (needsNote && !val.note) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: requireResolutionNote
+            ? "Please enter a call/resolution note before resolving this follow-up."
+            : `Please enter a note / reason before setting status to "${val.status.replace("_", " ")}".`,
+          path: ["note"],
+        });
+      }
+    });
+
+type PipelineFormValues = {
+  status: LeadStatus;
+  priority: LeadPriority;
+  dealValueInput: string;
+  note: string;
+};
+
+const addNoteSchema = z.object({
+  content: z.string().trim().min(1, "Note content cannot be empty"),
+});
+
+type AddNoteValues = z.infer<typeof addNoteSchema>;
+
 export function LeadPipelineModal({
   lead,
   isOpen,
@@ -93,19 +162,32 @@ export function LeadPipelineModal({
     }
   );
 
-  const [status, setStatus] = useState<LeadStatus>("uncontacted");
-  const [priority, setPriority] = useState<LeadPriority>("medium");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [selectedTime, setSelectedTime] = useState<string>("10:00");
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  const [dealValueInput, setDealValueInput] = useState<string>("");
-  const [note, setNote] = useState<string>("");
   const [hasEditedDate, setHasEditedDate] = useState(false);
   const [isResolvingFollowUp, setIsResolvingFollowUp] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const [newNoteContent, setNewNoteContent] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
+
+  const currentStatus = (lead?.status || "uncontacted") as LeadStatus;
+
+  const pipelineForm = useForm<PipelineFormValues>({
+    resolver: zodResolver(
+      createPipelineSchema(currentStatus, resolveMode || isResolvingFollowUp),
+    ),
+    defaultValues: {
+      status: currentStatus,
+      priority: "medium",
+      dealValueInput: "",
+      note: "",
+    },
+  });
+
+  const noteForm = useForm<AddNoteValues>({
+    resolver: zodResolver(addNoteSchema),
+    defaultValues: { content: "" },
+  });
 
   // Sync state whenever lead changes or modal opens
   useEffect(() => {
@@ -116,18 +198,19 @@ export function LeadPipelineModal({
 
   useEffect(() => {
     if (lead && isOpen) {
-      setStatus(lead.status || "uncontacted");
-      setPriority(lead.priority || "medium");
-      setNote("");
-      setNewNoteContent("");
+      pipelineForm.reset({
+        status: lead.status || "uncontacted",
+        priority: lead.priority || "medium",
+        dealValueInput:
+          lead.dealValue !== undefined && lead.dealValue !== null
+            ? String(lead.dealValue)
+            : "",
+        note: "",
+      });
+      noteForm.reset({ content: "" });
       setNoteError(null);
       setHasEditedDate(false);
       setIsResolvingFollowUp(resolveMode);
-      setDealValueInput(
-        lead.dealValue !== undefined && lead.dealValue !== null
-          ? String(lead.dealValue)
-          : ""
-      );
       if (lead.followUpDate && !resolveMode) {
         const d = new Date(lead.followUpDate);
         setSelectedDate(d);
@@ -141,7 +224,7 @@ export function LeadPipelineModal({
       setIsCalendarOpen(false);
       setSubmitError(null);
     }
-  }, [lead, isOpen, resolveMode]);
+  }, [lead, isOpen, resolveMode, pipelineForm, noteForm]);
 
   const queryClient = useQueryClient();
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -149,6 +232,9 @@ export function LeadPipelineModal({
   const [isUpdatingNote, setIsUpdatingNote] = useState(false);
 
   if (!lead) return null;
+
+  const status = pipelineForm.watch("status");
+  const newNoteContent = noteForm.watch("content");
 
   const handleTimeChange = (newTime: string) => {
     setSelectedTime(newTime);
@@ -170,47 +256,24 @@ export function LeadPipelineModal({
     setIsCalendarOpen(false);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (values: PipelineFormValues) => {
     setSubmitError(null);
-
-    const currentStatus = (lead.status || "uncontacted") as LeadStatus;
-    const requiresNote =
-      resolveMode ||
-      isResolvingFollowUp ||
-      (status !== currentStatus && isNoteRequiredForStatus(status));
-
-    if (!isStatusTransitionAllowed(lead.status, status)) {
-      setSubmitError(
-        `Cannot update status from "${(lead.status || "uncontacted").replace("_", " ")}" to "${status.replace("_", " ")}".`
-      );
-      return;
-    }
-
-    if (requiresNote && !note.trim()) {
-      setSubmitError(
-        resolveMode || isResolvingFollowUp
-          ? "Please enter a call/resolution note before resolving this follow-up."
-          : `Please enter a note / reason before setting status to "${status.replace("_", " ")}".`
-      );
-      return;
-    }
 
     let parsedFollowUp: number | null = null;
     if (selectedDate && !isNaN(selectedDate.getTime())) {
       parsedFollowUp = selectedDate.getTime();
     }
 
-    const numericDeal = parseFloat(dealValueInput);
+    const numericDeal = parseFloat(values.dealValueInput);
     const finalDealValue = isNaN(numericDeal) ? 0 : numericDeal;
 
     const payload: any = {
-      status,
-      priority,
+      status: values.status,
+      priority: values.priority,
       dealValue: finalDealValue,
       followUpDate: parsedFollowUp,
       groupId: lead.groupId,
-      ...(note.trim() ? { note: note.trim() } : {}),
+      ...(values.note.trim() ? { note: values.note.trim() } : {}),
       updatedBy: session?.user
         ? {
             userId: session.user.id,
@@ -242,14 +305,12 @@ export function LeadPipelineModal({
 
   const notes: LeadNote[] = lead.notes || [];
 
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newNoteContent.trim()) return;
+  const handleAddNote = async (values: AddNoteValues) => {
     setNoteError(null);
 
     try {
       const payload = {
-        content: newNoteContent.trim(),
+        content: values.content.trim(),
         groupId: lead.groupId,
         createdBy: session?.user
           ? {
@@ -265,7 +326,7 @@ export function LeadPipelineModal({
       if (updatedLead && typeof updatedLead === "object" && updatedLead.notes) {
         onLeadUpdated?.(updatedLead);
       }
-      setNewNoteContent("");
+      noteForm.reset({ content: "" });
     } catch (err: any) {
       console.error("Failed to add activity note:", err);
       setNoteError(
@@ -383,165 +444,192 @@ export function LeadPipelineModal({
         )}
 
         {activeTab === "pipeline" ? (
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+        <Form {...pipelineForm}>
+        <form onSubmit={pipelineForm.handleSubmit(handleSubmit)} className="mt-6 space-y-6">
           {/* SECTION 1: STAGE & PRIORITY */}
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Outreach Status */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-stone-700">
-                  Outreach Status <span className="text-terracotta-600">*</span>
-                </Label>
-                <Select
-                  value={status}
-                  onValueChange={(val) => {
-                    if (val) {
-                      const next = val as LeadStatus;
-                      setStatus(next);
-                      if (next !== "call_later" && !hasEditedDate) {
-                        setSelectedDate(undefined);
-                      }
-                    }
-                  }}
-                >
-                  <SelectTrigger className="w-full h-10 text-xs bg-paper border-stone-300">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem
-                      value="uncontacted"
-                      disabled={!isStatusTransitionAllowed(lead.status, "uncontacted")}
+              <FormField
+                control={pipelineForm.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-stone-700">
+                      Outreach Status <span className="text-terracotta-600">*</span>
+                    </FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={(val) => {
+                        if (val) {
+                          const next = val as LeadStatus;
+                          field.onChange(next);
+                          if (next !== "call_later" && !hasEditedDate) {
+                            setSelectedDate(undefined);
+                          }
+                        }
+                      }}
                     >
-                      <div className="flex items-center gap-2">
-                        <CircleDot className="h-3.5 w-3.5 text-stone-500 shrink-0" />
-                        <span>Uncontacted (New)</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem
-                      value="called"
-                      disabled={!isStatusTransitionAllowed(lead.status, "called")}
-                    >
-                      <div className="flex items-center gap-2">
-                        <PhoneCall className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        <span>Called (Attempted)</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem
-                      value="call_later"
-                      disabled={!isStatusTransitionAllowed(lead.status, "call_later")}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                        <span>Call Later (Follow-Up)</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem
-                      value="interested"
-                      disabled={!isStatusTransitionAllowed(lead.status, "interested")}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Flame className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                        <span>Interested (Hot)</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem
-                      value="not_interested"
-                      disabled={!isStatusTransitionAllowed(lead.status, "not_interested")}
-                    >
-                      <div className="flex items-center gap-2">
-                        <UserX className="h-3.5 w-3.5 text-stone-500 shrink-0" />
-                        <span>Not Interested</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem
-                      value="converted"
-                      disabled={!isStatusTransitionAllowed(lead.status, "converted")}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Trophy className="h-3.5 w-3.5 text-teal-600 shrink-0" />
-                        <span>Converted (Deal Won)</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem
-                      value="invalid"
-                      disabled={!isStatusTransitionAllowed(lead.status, "invalid")}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Ban className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
-                        <span>Invalid / Dead</span>
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                      <FormControl>
+                        <SelectTrigger className="w-full h-10 text-xs bg-paper border-stone-300">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem
+                          value="uncontacted"
+                          disabled={!isStatusTransitionAllowed(lead.status, "uncontacted")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <CircleDot className="h-3.5 w-3.5 text-stone-500 shrink-0" />
+                            <span>Uncontacted (New)</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem
+                          value="called"
+                          disabled={!isStatusTransitionAllowed(lead.status, "called")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <PhoneCall className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                            <span>Called (Attempted)</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem
+                          value="call_later"
+                          disabled={!isStatusTransitionAllowed(lead.status, "call_later")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                            <span>Call Later (Follow-Up)</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem
+                          value="interested"
+                          disabled={!isStatusTransitionAllowed(lead.status, "interested")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Flame className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                            <span>Interested (Hot)</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem
+                          value="not_interested"
+                          disabled={!isStatusTransitionAllowed(lead.status, "not_interested")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <UserX className="h-3.5 w-3.5 text-stone-500 shrink-0" />
+                            <span>Not Interested</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem
+                          value="converted"
+                          disabled={!isStatusTransitionAllowed(lead.status, "converted")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Trophy className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                            <span>Converted (Deal Won)</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem
+                          value="invalid"
+                          disabled={!isStatusTransitionAllowed(lead.status, "invalid")}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Ban className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
+                            <span>Invalid / Dead</span>
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
 
               {/* Conditional Mandatory Activity / Reason Note */}
               {(resolveMode ||
                 isResolvingFollowUp ||
                 (status !== (lead.status || "uncontacted") &&
                   isNoteRequiredForStatus(status))) && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-stone-700">
-                      {resolveMode || isResolvingFollowUp
-                        ? "Follow-Up Resolution Note"
-                        : "Activity / Reason Note"}{" "}
-                      <span className="text-rose-600">*</span>
-                    </Label>
-                    <Textarea
-                      value={note}
-                      onChange={(e) => {
-                        setNote(e.target.value);
-                        if (submitError) setSubmitError(null);
-                      }}
-                      placeholder={
-                        resolveMode || isResolvingFollowUp
-                          ? "Summarize the follow-up call outcome..."
-                          : `Write why status is being set to "${status.replace("_", " ")}"...`
-                      }
-                      rows={3}
-                      autoFocus={resolveMode || isResolvingFollowUp}
-                      className="bg-paper border-stone-300 text-xs resize-none"
-                    />
-                  </div>
+                  <FormField
+                    control={pipelineForm.control}
+                    name="note"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-stone-700">
+                          {resolveMode || isResolvingFollowUp
+                            ? "Follow-Up Resolution Note"
+                            : "Activity / Reason Note"}{" "}
+                          <span className="text-rose-600">*</span>
+                        </FormLabel>
+                        <FormControl>
+                          <Textarea
+                            {...field}
+                            onChange={(e) => {
+                              field.onChange(e);
+                              if (submitError) setSubmitError(null);
+                            }}
+                            placeholder={
+                              resolveMode || isResolvingFollowUp
+                                ? "Summarize the follow-up call outcome..."
+                                : `Write why status is being set to "${status.replace("_", " ")}"...`
+                            }
+                            rows={3}
+                            autoFocus={resolveMode || isResolvingFollowUp}
+                            className="bg-paper border-stone-300 text-xs resize-none"
+                          />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
                 )}
 
               {/* Priority */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-stone-700">
-                  Priority Urgency
-                </Label>
-                <Select
-                  value={priority}
-                  onValueChange={(val) => {
-                    if (val) setPriority(val as LeadPriority);
-                  }}
-                >
-                  <SelectTrigger className="w-full h-10 text-xs bg-paper border-stone-300">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="high">
-                      <div className="flex items-center gap-2 text-rose-700">
-                        <ArrowUp className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                        <span>High Priority</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="medium">
-                      <div className="flex items-center gap-2 text-amber-800">
-                        <Equal className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        <span>Medium Priority</span>
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="low">
-                      <div className="flex items-center gap-2 text-stone-700">
-                        <ArrowDown className="h-3.5 w-3.5 text-stone-500 shrink-0" />
-                        <span>Low Priority</span>
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <FormField
+                control={pipelineForm.control}
+                name="priority"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-stone-700">
+                      Priority Urgency
+                    </FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={(val) => {
+                        if (val) field.onChange(val as LeadPriority);
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full h-10 text-xs bg-paper border-stone-300">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="high">
+                          <div className="flex items-center gap-2 text-rose-700">
+                            <ArrowUp className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                            <span>High Priority</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="medium">
+                          <div className="flex items-center gap-2 text-amber-800">
+                            <Equal className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                            <span>Medium Priority</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="low">
+                          <div className="flex items-center gap-2 text-stone-700">
+                            <ArrowDown className="h-3.5 w-3.5 text-stone-500 shrink-0" />
+                            <span>Low Priority</span>
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
             </div>
 
             {/* SECTION 2: FOLLOW-UP & DEAL VALUE */}
@@ -724,28 +812,36 @@ export function LeadPipelineModal({
               </div>
 
               {/* Deal Value */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1">
-                  <DollarSign className="h-3 w-3 text-stone-400" /> Estimated Deal Value ($)
-                </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-2.5 text-xs text-stone-400 font-bold">
-                    $
-                  </span>
-                  <Input
-                    type="number"
-                    step="any"
-                    min="0"
-                    value={dealValueInput}
-                    onChange={(e) => setDealValueInput(e.target.value)}
-                    placeholder="0.00"
-                    className="pl-7 h-10 text-xs bg-paper border-stone-300"
-                  />
-                </div>
-                <p className="text-[10px] text-stone-400">
-                  Estimated budget or confirmed closed deal quote
-                </p>
-              </div>
+              <FormField
+                control={pipelineForm.control}
+                name="dealValueInput"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-stone-700 flex items-center gap-1">
+                      <DollarSign className="h-3 w-3 text-stone-400" /> Estimated Deal Value ($)
+                    </FormLabel>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-xs text-stone-400 font-bold">
+                        $
+                      </span>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="number"
+                          step="any"
+                          min="0"
+                          placeholder="0.00"
+                          className="pl-7 h-10 text-xs bg-paper border-stone-300"
+                        />
+                      </FormControl>
+                    </div>
+                    <p className="text-[10px] text-stone-400">
+                      Estimated budget or confirmed closed deal quote
+                    </p>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
             </div>
 
             {/* SECTION 3: DEALT BY & CALL SUMMARY */}
@@ -809,6 +905,7 @@ export function LeadPipelineModal({
             </Button>
           </div>
         </form>
+        </Form>
         ) : (
           <div className="flex-1 flex flex-col mt-4">
             {/* Automatic Call Activity Bar */}
@@ -831,44 +928,56 @@ export function LeadPipelineModal({
             </div>
 
             {/* Add Note Input Area */}
-            <form onSubmit={handleAddNote} className="mt-4 space-y-2 shrink-0">
-              <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-botanical-600" />
-                <span>Add New Activity / Conversation Note</span>
-              </label>
-              <Textarea
-                value={newNoteContent}
-                onChange={(e) => setNewNoteContent(e.target.value)}
-                rows={3}
-                placeholder="Log call summary, client feedback, objections, or deal agreements..."
-                className="w-full bg-paper border-stone-300 text-xs"
-              />
-              <div className="flex justify-between items-center pt-1">
-                <span className="text-[11px] text-stone-400">
-                  Posting as:{" "}
-                  <strong className="text-stone-600">
-                    {session?.user?.name || "Agent"}
-                  </strong>
-                </span>
-                <Button
-                  type="submit"
-                  disabled={!newNoteContent.trim() || isAddingNote}
-                  className="bg-botanical-800 hover:bg-botanical-900 text-white text-xs h-8.5 px-4 rounded-xl shadow-xs gap-1.5 font-semibold cursor-pointer"
-                >
-                  {isAddingNote ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-sage-200" />
-                      <span>Posting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-3 w-3" />
-                      <span>Post Activity Note</span>
-                    </>
+            <Form {...noteForm}>
+              <form onSubmit={noteForm.handleSubmit(handleAddNote)} className="mt-4 space-y-2 shrink-0">
+                <FormField
+                  control={noteForm.control}
+                  name="content"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-botanical-600" />
+                        <span>Add New Activity / Conversation Note</span>
+                      </FormLabel>
+                      <FormControl>
+                        <Textarea
+                          {...field}
+                          rows={3}
+                          placeholder="Log call summary, client feedback, objections, or deal agreements..."
+                          className="w-full bg-paper border-stone-300 text-xs"
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
                   )}
-                </Button>
-              </div>
-            </form>
+                />
+                <div className="flex justify-between items-center pt-1">
+                  <span className="text-[11px] text-stone-400">
+                    Posting as:{" "}
+                    <strong className="text-stone-600">
+                      {session?.user?.name || "Agent"}
+                    </strong>
+                  </span>
+                  <Button
+                    type="submit"
+                    disabled={!newNoteContent.trim() || isAddingNote}
+                    className="bg-botanical-800 hover:bg-botanical-900 text-white text-xs h-8.5 px-4 rounded-xl shadow-xs gap-1.5 font-semibold cursor-pointer"
+                  >
+                    {isAddingNote ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-sage-200" />
+                        <span>Posting...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-3 w-3" />
+                        <span>Post Activity Note</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            </Form>
 
             {/* Notes Activity Timeline */}
             <div className="mt-6 flex-1 flex flex-col space-y-3">

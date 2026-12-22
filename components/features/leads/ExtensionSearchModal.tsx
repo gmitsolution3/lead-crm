@@ -1,22 +1,31 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  AlertCircle,
+  CheckCircle2,
+  Compass,
+  ExternalLink,
+  Loader2,
+  RefreshCw,
   ScanSearch,
   Search,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  ExternalLink,
   X,
-  Compass,
-  Layers,
-  RefreshCw,
 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -24,8 +33,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { useExtensionBridge } from "@/hooks/useExtensionBridge";
+
+const extensionSearchSchema = z.object({
+  query: z.string().trim().min(1, "Please enter a search query."),
+  platform: z.enum(["Google Maps", "Facebook", "LinkedIn", "Instagram"]),
+  limit: z.number().int().min(0),
+});
+
+type ExtensionSearchValues = z.infer<typeof extensionSearchSchema>;
 
 interface ExtensionSearchModalProps {
   isOpen: boolean;
@@ -43,33 +59,40 @@ export function ExtensionSearchModal({
   const { isInstalled, version, isChecking, isTriggering, checkConnection, triggerSearch } =
     useExtensionBridge();
 
-  const [query, setQuery] = useState(initialQuery);
-  const [platform, setPlatform] = useState<
-    "Google Maps" | "Facebook" | "LinkedIn" | "Instagram"
-  >("Google Maps");
-  const [limit, setLimit] = useState<number>(50);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
   } | null>(null);
 
+  const form = useForm<ExtensionSearchValues>({
+    resolver: zodResolver(extensionSearchSchema),
+    defaultValues: {
+      query: initialQuery,
+      platform: "Google Maps",
+      limit: 50,
+    },
+  });
+
   useEffect(() => {
     if (isOpen) {
-      setQuery(initialQuery);
+      form.reset({
+        query: initialQuery,
+        platform: "Google Maps",
+        limit: 50,
+      });
       setFeedback(null);
       checkConnection();
     }
-  }, [isOpen, initialQuery, checkConnection]);
+  }, [isOpen, initialQuery, checkConnection, form]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
+  const queryValue = form.watch("query");
 
+  const onSubmit = async (values: ExtensionSearchValues) => {
     setFeedback(null);
     const res = await triggerSearch({
-      query: query.trim(),
-      platform,
-      limit,
+      query: values.query.trim(),
+      platform: values.platform,
+      limit: values.limit,
     });
 
     if (res.success) {
@@ -78,7 +101,7 @@ export function ExtensionSearchModal({
         message: res.message || "Extraction started! A browser tab has opened for scraping.",
       });
       if (onSearchStarted) {
-        onSearchStarted(query.trim());
+        onSearchStarted(values.query.trim());
       }
       setTimeout(() => {
         onClose();
@@ -197,127 +220,153 @@ export function ExtensionSearchModal({
             )}
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Search Query Input */}
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-stone-700">
-                  Search Query / Business Keywords
-                </Label>
-                <div className="relative">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" />
-                  <Input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="e.g. Specialty Cafes in Austin TX, Dentists in Miami..."
-                    className="h-10.5 pl-10 text-xs sm:text-sm bg-oatmeal-100/40 border-stone-200 focus:bg-[#FCFBF8] focus:border-botanical-600 rounded-xl"
-                    autoFocus
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                {/* Search Query Input */}
+                <FormField
+                  control={form.control}
+                  name="query"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-stone-700">
+                        Search Query / Business Keywords
+                      </FormLabel>
+                      <div className="relative">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" />
+                        <FormControl>
+                          <Input
+                            {...field}
+                            placeholder="e.g. Specialty Cafes in Austin TX, Dentists in Miami..."
+                            className="h-10.5 pl-10 text-xs sm:text-sm bg-oatmeal-100/40 border-stone-200 focus:bg-[#FCFBF8] focus:border-botanical-600 rounded-xl"
+                            autoFocus
+                          />
+                        </FormControl>
+                        {queryValue && (
+                          <button
+                            type="button"
+                            onClick={() => form.setValue("query", "")}
+                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Platform & Extraction Limit Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <FormField
+                    control={form.control}
+                    name="platform"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-stone-700">
+                          Target Platform
+                        </FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={(val: any) => field.onChange(val)}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="h-10 text-xs bg-oatmeal-100/40 border-stone-200 rounded-xl">
+                              <SelectValue placeholder="Target Platform" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Google Maps">
+                              🗺️ Google Maps (Recommended)
+                            </SelectItem>
+                            <SelectItem value="Facebook">
+                              📘 Facebook Pages
+                            </SelectItem>
+                            <SelectItem value="LinkedIn">
+                              💼 LinkedIn Companies
+                            </SelectItem>
+                            <SelectItem value="Instagram">
+                              📷 Instagram Tags
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
                   />
-                  {query && (
-                    <button
-                      type="button"
-                      onClick={() => setQuery("")}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
 
-              {/* Platform & Extraction Limit Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {/* Platform */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-stone-700">
-                    Target Platform
-                  </Label>
-                  <Select
-                    value={platform}
-                    onValueChange={(val: any) => setPlatform(val)}
+                  <FormField
+                    control={form.control}
+                    name="limit"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-semibold text-stone-700">
+                          Extraction Limit
+                        </FormLabel>
+                        <Select
+                          value={String(field.value)}
+                          onValueChange={(val) => field.onChange(Number(val))}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="h-10 text-xs bg-oatmeal-100/40 border-stone-200 rounded-xl">
+                              <SelectValue placeholder="Extraction Limit" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="20">20 Leads (Fast test)</SelectItem>
+                            <SelectItem value="50">50 Leads (Balanced)</SelectItem>
+                            <SelectItem value="100">100 Leads (In-depth)</SelectItem>
+                            <SelectItem value="0">Unlimited (All results)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {/* Workflow explanation */}
+                <div className="rounded-xl bg-oatmeal-100/50 p-3 border border-stone-200/70 text-[11px] text-stone-500 space-y-1">
+                  <div className="flex items-center gap-1.5 text-botanical-800 font-semibold">
+                    <Compass className="h-3.5 w-3.5 text-sage-600" />
+                    <span>How it executes:</span>
+                  </div>
+                  <p>
+                    Clicking launch will open a new browser tab with your target search, initiate the scraper in the background, and push extracted leads directly into your MongoDB database.
+                  </p>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onClose}
+                    disabled={isTriggering}
+                    className="h-10 px-4 rounded-xl border-stone-200 text-xs font-medium cursor-pointer"
                   >
-                    <SelectTrigger className="h-10 text-xs bg-oatmeal-100/40 border-stone-200 rounded-xl">
-                      <SelectValue placeholder="Target Platform" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Google Maps">
-                        🗺️ Google Maps (Recommended)
-                      </SelectItem>
-                      <SelectItem value="Facebook">
-                        📘 Facebook Pages
-                      </SelectItem>
-                      <SelectItem value="LinkedIn">
-                        💼 LinkedIn Companies
-                      </SelectItem>
-                      <SelectItem value="Instagram">
-                        📷 Instagram Tags
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Limit */}
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold text-stone-700">
-                    Extraction Limit
-                  </Label>
-                  <Select
-                    value={String(limit)}
-                    onValueChange={(val) => setLimit(Number(val))}
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isTriggering || !queryValue.trim()}
+                    className="h-10 px-5 rounded-xl bg-botanical-800 hover:bg-botanical-900 text-paper text-xs font-semibold shadow-xs cursor-pointer gap-2"
                   >
-                    <SelectTrigger className="h-10 text-xs bg-oatmeal-100/40 border-stone-200 rounded-xl">
-                      <SelectValue placeholder="Extraction Limit" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="20">20 Leads (Fast test)</SelectItem>
-                      <SelectItem value="50">50 Leads (Balanced)</SelectItem>
-                      <SelectItem value="100">100 Leads (In-depth)</SelectItem>
-                      <SelectItem value="0">Unlimited (All results)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    {isTriggering ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin text-sage-200" />
+                        <span>Launching Tab...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>Launch in Extension</span>
+                      </>
+                    )}
+                  </Button>
                 </div>
-              </div>
-
-              {/* Workflow explanation */}
-              <div className="rounded-xl bg-oatmeal-100/50 p-3 border border-stone-200/70 text-[11px] text-stone-500 space-y-1">
-                <div className="flex items-center gap-1.5 text-botanical-800 font-semibold">
-                  <Compass className="h-3.5 w-3.5 text-sage-600" />
-                  <span>How it executes:</span>
-                </div>
-                <p>
-                  Clicking launch will open a new browser tab with your target search, initiate the scraper in the background, and push extracted leads directly into your MongoDB database.
-                </p>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onClose}
-                  disabled={isTriggering}
-                  className="h-10 px-4 rounded-xl border-stone-200 text-xs font-medium cursor-pointer"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isTriggering || !query.trim()}
-                  className="h-10 px-5 rounded-xl bg-botanical-800 hover:bg-botanical-900 text-paper text-xs font-semibold shadow-xs cursor-pointer gap-2"
-                >
-                  {isTriggering ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin text-sage-200" />
-                      <span>Launching Tab...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>Launch in Extension</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
+              </form>
+            </Form>
           </DialogPrimitive.Popup>
         </div>
       </DialogPrimitive.Portal>

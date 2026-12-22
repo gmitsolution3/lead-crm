@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
   Ban,
@@ -15,9 +16,17 @@ import {
   UserX,
   X,
 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import {
   Select,
   SelectContent,
@@ -25,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { usePatch } from "@/hooks";
 import { useSession } from "@/lib/auth-client";
 import {
@@ -32,6 +42,48 @@ import {
   isStatusTransitionAllowed,
 } from "@/lib/lead-pipeline";
 import { Lead, LeadStatus } from "@/types";
+
+const LEAD_STATUS_VALUES = [
+  "uncontacted",
+  "called",
+  "call_later",
+  "interested",
+  "not_interested",
+  "converted",
+  "invalid",
+] as const;
+
+const createStatusSchema = (currentStatus: LeadStatus) =>
+  z
+    .object({
+      status: z.enum(LEAD_STATUS_VALUES),
+      note: z.string().trim(),
+    })
+    .superRefine((val, ctx) => {
+      if (!isStatusTransitionAllowed(currentStatus, val.status)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Cannot update status from "${currentStatus.replace("_", " ")}" to "${val.status.replace("_", " ")}".`,
+          path: ["status"],
+        });
+      }
+      if (
+        val.status !== currentStatus &&
+        isNoteRequiredForStatus(val.status) &&
+        !val.note
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Please enter a note / reason before setting status to "${val.status.replace("_", " ")}".`,
+          path: ["note"],
+        });
+      }
+    });
+
+type LeadStatusValues = {
+  status: LeadStatus;
+  note: string;
+};
 
 interface LeadStatusModalProps {
   lead: Lead | null;
@@ -97,46 +149,40 @@ export function LeadStatusModal({
     },
   );
 
-  const [status, setStatus] = useState<LeadStatus>("uncontacted");
-  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const currentStatus = (lead?.status || "uncontacted") as LeadStatus;
+
+  const form = useForm<LeadStatusValues>({
+    resolver: zodResolver(createStatusSchema(currentStatus)),
+    defaultValues: {
+      status: currentStatus,
+      note: "",
+    },
+  });
 
   useEffect(() => {
     if (lead && isOpen) {
-      setStatus(lead.status || "uncontacted");
-      setNote("");
+      form.reset({
+        status: lead.status || "uncontacted",
+        note: "",
+      });
       setError(null);
     }
-  }, [lead, isOpen]);
+  }, [lead, isOpen, form]);
 
   if (!lead) return null;
 
-  const currentStatus = (lead.status || "uncontacted") as LeadStatus;
+  const status = form.watch("status");
   const statusChanged = status !== currentStatus;
   const requiresNote = statusChanged && isNoteRequiredForStatus(status);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: LeadStatusValues) => {
     setError(null);
 
-    if (!isStatusTransitionAllowed(currentStatus, status)) {
-      setError(
-        `Cannot update status from "${currentStatus.replace("_", " ")}" to "${status.replace("_", " ")}".`,
-      );
-      return;
-    }
-
-    if (requiresNote && !note.trim()) {
-      setError(
-        `Please enter a note / reason before setting status to "${status.replace("_", " ")}".`,
-      );
-      return;
-    }
-
     const payload: Record<string, any> = {
-      status,
+      status: values.status,
       groupId: lead.groupId,
-      ...(lead.followUpDate && status !== "call_later"
+      ...(lead.followUpDate && values.status !== "call_later"
         ? { followUpDate: null }
         : {}),
       updatedBy: session?.user
@@ -148,8 +194,8 @@ export function LeadStatusModal({
         : undefined,
     };
 
-    if (note.trim()) {
-      payload.note = note.trim();
+    if (values.note.trim()) {
+      payload.note = values.note.trim();
     }
 
     try {
@@ -201,100 +247,120 @@ export function LeadStatusModal({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="mt-4 space-y-4">
+              {error && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold text-stone-700">
-                Select Status
-              </Label>
-              <Select
-                value={status}
-                onValueChange={(val) => {
-                  if (val) {
-                    setStatus(val as LeadStatus);
-                    setError(null);
-                  }
-                }}
-              >
-                <SelectTrigger className="w-full h-10 text-xs bg-paper border-stone-300">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUS_OPTIONS.map((opt) => (
-                    <SelectItem
-                      key={opt.value}
-                      value={opt.value}
-                      disabled={!isStatusTransitionAllowed(currentStatus, opt.value)}
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-stone-700">
+                      Select Status
+                    </FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={(val) => {
+                        if (val) {
+                          field.onChange(val as LeadStatus);
+                          setError(null);
+                        }
+                      }}
                     >
-                      <div className="flex items-center gap-2">
-                        {opt.icon}
-                        <span>{opt.label}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {requiresNote && (
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-stone-700">
-                  Activity / Reason Note <span className="text-rose-600">*</span>
-                </Label>
-                <Textarea
-                  value={note}
-                  onChange={(e) => {
-                    setNote(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder={`Write why status is being set to "${status.replace("_", " ")}"...`}
-                  rows={3}
-                  autoFocus
-                  className="bg-paper border-stone-300 text-xs resize-none"
-                />
-                <p className="text-[11px] text-stone-400">
-                  This note will be logged to the lead&apos;s activity history.
-                </p>
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200/80">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onClose}
-                disabled={isSaving}
-                className="text-xs h-9 cursor-pointer"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isSaving}
-                className="text-xs h-9 bg-botanical-700 hover:bg-botanical-800 text-paper gap-1.5 cursor-pointer"
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Saving...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>Save Status</span>
-                  </>
+                      <FormControl>
+                        <SelectTrigger className="w-full h-10 text-xs bg-paper border-stone-300">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {STATUS_OPTIONS.map((opt) => (
+                          <SelectItem
+                            key={opt.value}
+                            value={opt.value}
+                            disabled={!isStatusTransitionAllowed(currentStatus, opt.value)}
+                          >
+                            <div className="flex items-center gap-2">
+                              {opt.icon}
+                              <span>{opt.label}</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
                 )}
-              </Button>
-            </div>
-          </form>
+              />
+
+              {requiresNote && (
+                <FormField
+                  control={form.control}
+                  name="note"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-stone-700">
+                        Activity / Reason Note <span className="text-rose-600">*</span>
+                      </FormLabel>
+                      <FormControl>
+                        <Textarea
+                          {...field}
+                          onChange={(e) => {
+                            field.onChange(e);
+                            if (error) setError(null);
+                          }}
+                          placeholder={`Write why status is being set to "${status.replace("_", " ")}"...`}
+                          rows={3}
+                          autoFocus
+                          className="bg-paper border-stone-300 text-xs resize-none"
+                        />
+                      </FormControl>
+                      <p className="text-[11px] text-stone-400">
+                        This note will be logged to the lead&apos;s activity history.
+                      </p>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-stone-200/80">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onClose}
+                  disabled={isSaving}
+                  className="text-xs h-9 cursor-pointer"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isSaving}
+                  className="text-xs h-9 bg-botanical-700 hover:bg-botanical-800 text-paper gap-1.5 cursor-pointer"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Save Status</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </Form>
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

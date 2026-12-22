@@ -1,9 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Copy, ExternalLink, Loader2, Video } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -23,6 +34,36 @@ import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/axios";
 import type { Lead } from "@/types";
 
+const scheduleMeetingSchema = z
+  .object({
+    selectedEmail: z.string().min(1, "Please select a recipient email"),
+    customEmail: z.string().trim(),
+    title: z.string().trim().min(1, "Meeting title is required"),
+    selectedDate: z.date({ message: "Please pick a meeting date" }),
+    time: z.string().min(1, "Please select a meeting time"),
+    duration: z.string().min(1),
+    manualMeetLink: z
+      .string()
+      .trim()
+      .refine((v) => !v || z.string().url().safeParse(v).success, {
+        message: "Please enter a valid URL",
+      }),
+    notes: z.string().trim(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.selectedEmail === "__custom__") {
+      if (!val.customEmail || !z.string().email().safeParse(val.customEmail).success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Please enter a valid recipient email",
+          path: ["customEmail"],
+        });
+      }
+    }
+  });
+
+type ScheduleMeetingValues = z.infer<typeof scheduleMeetingSchema>;
+
 interface ScheduleMeetingModalProps {
   lead: Lead | null;
   isOpen: boolean;
@@ -37,14 +78,6 @@ export function ScheduleMeetingModal({
   onScheduled,
 }: ScheduleMeetingModalProps) {
   const [googleConfigured, setGoogleConfigured] = useState<boolean | null>(null);
-  const [selectedEmail, setSelectedEmail] = useState("");
-  const [customEmail, setCustomEmail] = useState("");
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
-  const [time, setTime] = useState("22:00");
-  const [duration, setDuration] = useState("30");
-  const [title, setTitle] = useState("");
-  const [notes, setNotes] = useState("");
-  const [manualMeetLink, setManualMeetLink] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sentResult, setSentResult] = useState<{
@@ -65,16 +98,32 @@ export function ScheduleMeetingModal({
     );
   }, [lead]);
 
+  const form = useForm<ScheduleMeetingValues>({
+    resolver: zodResolver(scheduleMeetingSchema),
+    defaultValues: {
+      selectedEmail: "__custom__",
+      customEmail: "",
+      title: "",
+      selectedDate: new Date(),
+      time: "22:00",
+      duration: "30",
+      manualMeetLink: "",
+      notes: "",
+    },
+  });
+
   useEffect(() => {
     if (!isOpen || !lead) return;
-    setSelectedEmail(emailOptions[0] || "__custom__");
-    setCustomEmail("");
-    setSelectedDate(new Date());
-    setTime("22:00");
-    setDuration("30");
-    setTitle(`Meeting with ${lead.name}`);
-    setNotes("");
-    setManualMeetLink("");
+    form.reset({
+      selectedEmail: emailOptions[0] || "__custom__",
+      customEmail: "",
+      title: `Meeting with ${lead.name}`,
+      selectedDate: new Date(),
+      time: "22:00",
+      duration: "30",
+      manualMeetLink: "",
+      notes: "",
+    });
     setErrorMsg(null);
     setSentResult(null);
 
@@ -82,28 +131,21 @@ export function ScheduleMeetingModal({
       .get("/meetings/config")
       .then((res) => setGoogleConfigured(Boolean(res.data?.data?.googleConfigured)))
       .catch(() => setGoogleConfigured(false));
-  }, [isOpen, lead?.leadId, emailOptions]);
+  }, [isOpen, lead?.leadId, emailOptions, form, lead]);
 
   if (!lead) return null;
 
-  const targetEmail =
-    selectedEmail === "__custom__" ? customEmail.trim() : selectedEmail;
+  const selectedEmail = form.watch("selectedEmail");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: ScheduleMeetingValues) => {
     setErrorMsg(null);
+    const targetEmail =
+      values.selectedEmail === "__custom__"
+        ? values.customEmail.trim()
+        : values.selectedEmail;
 
-    if (!targetEmail) {
-      setErrorMsg("Please select or enter a recipient email.");
-      return;
-    }
-    if (!selectedDate) {
-      setErrorMsg("Please pick a meeting date.");
-      return;
-    }
-
-    const [hh, mm] = time.split(":").map(Number);
-    const scheduled = new Date(selectedDate);
+    const [hh, mm] = values.time.split(":").map(Number);
+    const scheduled = new Date(values.selectedDate);
     scheduled.setHours(isNaN(hh) ? 10 : hh, isNaN(mm) ? 0 : mm, 0, 0);
 
     setSubmitting(true);
@@ -112,14 +154,14 @@ export function ScheduleMeetingModal({
         leadId: lead.leadId,
         email: targetEmail,
         scheduledAt: scheduled.toISOString(),
-        durationMinutes: Number(duration) || 30,
-        title: title.trim() || `Meeting with ${lead.name}`,
-        notes: notes.trim(),
-        manualMeetLink: manualMeetLink.trim() || undefined,
+        durationMinutes: Number(values.duration) || 30,
+        title: values.title.trim() || `Meeting with ${lead.name}`,
+        notes: values.notes.trim(),
+        manualMeetLink: values.manualMeetLink.trim() || undefined,
       });
       const created = res.data?.data;
       setSentResult({
-        meetLink: created?.meetLink || manualMeetLink.trim(),
+        meetLink: created?.meetLink || values.manualMeetLink.trim(),
         email: targetEmail,
         scheduledAt: scheduled.toLocaleString("en-US", {
           weekday: "short",
@@ -203,183 +245,256 @@ export function ScheduleMeetingModal({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 pt-5">
-            {/* Email Selection */}
-            <div className="space-y-2">
-              <label className="block text-xs font-medium text-stone-700">
-                Send Invite To
-              </label>
-              {emailOptions.length > 0 ? (
-                <Select
-                  value={selectedEmail}
-                  onValueChange={(val) => setSelectedEmail(val || "__custom__")}
-                >
-                  <SelectTrigger className="h-9 text-xs bg-white border-stone-200 rounded-lg">
-                    <SelectValue placeholder="Choose lead email" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {emailOptions.map((em) => (
-                      <SelectItem key={em} value={em}>
-                        {em}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="__custom__">
-                      Enter another email...
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              ) : null}
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-5">
+              {/* Email Selection */}
+              <div className="space-y-2">
+                {emailOptions.length > 0 && (
+                  <FormField
+                    control={form.control}
+                    name="selectedEmail"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-xs font-medium text-stone-700">
+                          Send Invite To
+                        </FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={(val) => field.onChange(val || "__custom__")}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="h-9 text-xs bg-white border-stone-200 rounded-lg">
+                              <SelectValue placeholder="Choose lead email" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {emailOptions.map((em) => (
+                              <SelectItem key={em} value={em}>
+                                {em}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value="__custom__">
+                              Enter another email...
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
+                )}
 
-              {(emailOptions.length === 0 || selectedEmail === "__custom__") && (
-                <Input
-                  type="email"
-                  required
-                  value={customEmail}
-                  onChange={(e) => setCustomEmail(e.target.value)}
-                  placeholder="client@company.com"
-                  className="h-9 text-xs bg-white"
-                />
-              )}
-            </div>
-
-            {/* Meeting Title */}
-            <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
-                Meeting Title
-              </label>
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-                className="h-9 text-xs bg-white"
-              />
-            </div>
-
-            {/* Date Picker */}
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-stone-700">
-                Agreed Date
-              </label>
-              <div className="rounded-xl border border-stone-200 bg-white p-2 inline-block">
-                <Calendar
-                  mode="single"
-                  selected={selectedDate}
-                  onSelect={setSelectedDate}
-                  disabled={(date) => {
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-                    return date < today;
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Time & Duration */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1">
-                  Agreed Time
-                </label>
-                <Input
-                  type="time"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  required
-                  className="h-9 text-xs bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-stone-700 mb-1">
-                  Duration
-                </label>
-                <Select
-                  value={duration}
-                  onValueChange={(val) => setDuration(val || "30")}
-                >
-                  <SelectTrigger className="h-9 text-xs bg-white border-stone-200 rounded-lg">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="15">15 minutes</SelectItem>
-                    <SelectItem value="30">30 minutes</SelectItem>
-                    <SelectItem value="45">45 minutes</SelectItem>
-                    <SelectItem value="60">60 minutes</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Google Meet Link (auto-generated primary, optional custom fallback) */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-stone-700">
-                  Google Meet Link{" "}
-                  <span className="font-normal text-stone-400">(optional)</span>
-                </label>
-                {googleConfigured === false && (
-                  <a
-                    href="https://meet.google.com/new"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-botanical-700 hover:underline"
-                  >
-                    <span>meet.google.com/new</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
+                {(emailOptions.length === 0 || selectedEmail === "__custom__") && (
+                  <FormField
+                    control={form.control}
+                    name="customEmail"
+                    render={({ field }) => (
+                      <FormItem>
+                        {emailOptions.length === 0 && (
+                          <FormLabel className="text-xs font-medium text-stone-700">
+                            Send Invite To
+                          </FormLabel>
+                        )}
+                        <FormControl>
+                          <Input
+                            {...field}
+                            type="email"
+                            placeholder="client@company.com"
+                            className="h-9 text-xs bg-white"
+                          />
+                        </FormControl>
+                        <FormMessage className="text-[11px]" />
+                      </FormItem>
+                    )}
+                  />
                 )}
               </div>
-              <Input
-                type="url"
-                value={manualMeetLink}
-                onChange={(e) => setManualMeetLink(e.target.value)}
-                placeholder={
-                  googleConfigured
-                    ? "Leave empty to auto-generate Google Meet link"
-                    : "https://meet.google.com/xxx-xxxx-xxx"
-                }
-                className="h-9 text-xs bg-white"
+
+              {/* Meeting Title */}
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-stone-700">
+                      Meeting Title
+                    </FormLabel>
+                    <FormControl>
+                      <Input {...field} className="h-9 text-xs bg-white" />
+                    </FormControl>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
               />
-              <p className="text-[11px] text-stone-500">
-                <span className="font-medium text-stone-600">NB:</span> Sending a
-                custom link will override the auto-generated link.
-              </p>
-            </div>
 
-            {/* Optional Note */}
-            <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
-                Message / Agenda (optional)
-              </label>
-              <Textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Quick intro call to discuss..."
-                className="text-xs bg-white"
+              {/* Date Picker */}
+              <FormField
+                control={form.control}
+                name="selectedDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-stone-700">
+                      Agreed Date
+                    </FormLabel>
+                    <div className="rounded-xl border border-stone-200 bg-white p-2 inline-block">
+                      <Calendar
+                        mode="single"
+                        selected={field.value}
+                        onSelect={field.onChange}
+                        disabled={(date) => {
+                          const today = new Date();
+                          today.setHours(0, 0, 0, 0);
+                          return date < today;
+                        }}
+                      />
+                    </div>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
               />
-            </div>
 
-            {errorMsg && <p className="text-xs text-rose-600">{errorMsg}</p>}
+              {/* Time & Duration */}
+              <div className="grid grid-cols-2 gap-3">
+                <FormField
+                  control={form.control}
+                  name="time"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-medium text-stone-700">
+                        Agreed Time
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          type="time"
+                          className="h-9 text-xs bg-white"
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="duration"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-medium text-stone-700">
+                        Duration
+                      </FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={(val) => field.onChange(val || "30")}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="h-9 text-xs bg-white border-stone-200 rounded-lg">
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="15">15 minutes</SelectItem>
+                          <SelectItem value="30">30 minutes</SelectItem>
+                          <SelectItem value="45">45 minutes</SelectItem>
+                          <SelectItem value="60">60 minutes</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
-            <div className="flex justify-end gap-2.5 pt-4 border-t border-stone-200/70">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onClose}
-                className="rounded-full h-10 px-5 text-sm"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm gap-2"
-              >
-                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>Send Meeting Invite</span>
-              </Button>
-            </div>
-          </form>
+              {/* Google Meet Link (auto-generated primary, optional custom fallback) */}
+              <FormField
+                control={form.control}
+                name="manualMeetLink"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex items-center justify-between">
+                      <FormLabel className="text-xs font-medium text-stone-700">
+                        Google Meet Link{" "}
+                        <span className="font-normal text-stone-400">
+                          (optional)
+                        </span>
+                      </FormLabel>
+                      {googleConfigured === false && (
+                        <a
+                          href="https://meet.google.com/new"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-botanical-700 hover:underline"
+                        >
+                          <span>meet.google.com/new</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        type="url"
+                        placeholder={
+                          googleConfigured
+                            ? "Leave empty to auto-generate Google Meet link"
+                            : "https://meet.google.com/xxx-xxxx-xxx"
+                        }
+                        className="h-9 text-xs bg-white"
+                      />
+                    </FormControl>
+                    <p className="text-[11px] text-stone-500">
+                      <span className="font-medium text-stone-600">NB:</span>{" "}
+                      Sending a custom link will override the auto-generated
+                      link.
+                    </p>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
+
+              {/* Optional Note */}
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-stone-700">
+                      Message / Agenda (optional)
+                    </FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        rows={2}
+                        placeholder="Quick intro call to discuss..."
+                        className="text-xs bg-white"
+                      />
+                    </FormControl>
+                    <FormMessage className="text-[11px]" />
+                  </FormItem>
+                )}
+              />
+
+              {errorMsg && <p className="text-xs text-rose-600">{errorMsg}</p>}
+
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-stone-200/70">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={onClose}
+                  className="rounded-full h-10 px-5 text-sm"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={submitting}
+                  className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm gap-2"
+                >
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>Send Meeting Invite</span>
+                </Button>
+              </div>
+            </form>
+          </Form>
         )}
       </SheetContent>
     </Sheet>

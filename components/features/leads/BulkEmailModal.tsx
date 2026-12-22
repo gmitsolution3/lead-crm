@@ -1,9 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Mail, RotateCcw, Search, X } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,6 +26,16 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/axios";
+
+const bulkEmailSchema = z.object({
+  selectedIds: z
+    .array(z.string())
+    .min(1, "Select at least one lead."),
+  subject: z.string().trim().min(1, "Subject is required."),
+  body: z.string().trim().min(1, "Message is required."),
+});
+
+type BulkEmailValues = z.infer<typeof bulkEmailSchema>;
 
 interface BulkEmailModalProps {
   isOpen: boolean;
@@ -47,12 +68,20 @@ export function BulkEmailModal({
   const [leads, setLeads] = useState<LeadOption[]>([]);
   const [loadingLeads, setLoadingLeads] = useState(false);
   const [search, setSearch] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<BatchStatus | null>(null);
+
+  const form = useForm<BulkEmailValues>({
+    resolver: zodResolver(bulkEmailSchema),
+    defaultValues: {
+      selectedIds: [],
+      subject: "",
+      body: "",
+    },
+  });
+
+  const selectedIds = form.watch("selectedIds");
 
   useEffect(() => {
     if (!isOpen || !groupId) return;
@@ -72,7 +101,11 @@ export function BulkEmailModal({
             status: l.status,
           }));
         setLeads(rows);
-        setSelectedIds(rows.map((r) => r.leadId));
+        form.setValue(
+          "selectedIds",
+          rows.map((r) => r.leadId),
+          { shouldValidate: false },
+        );
       })
       .catch(() => {
         if (!cancelled) setError("Failed to load leads with email.");
@@ -83,7 +116,7 @@ export function BulkEmailModal({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, groupId]);
+  }, [isOpen, groupId, form]);
 
   useEffect(() => {
     if (!status?.batchId || status.pending === 0) return;
@@ -102,29 +135,26 @@ export function BulkEmailModal({
     const q = search.trim().toLowerCase();
     if (!q) return leads;
     return leads.filter(
-      (l) => l.name.toLowerCase().includes(q) || l.email.toLowerCase().includes(q)
+      (l) => l.name.toLowerCase().includes(q) || l.email.toLowerCase().includes(q),
     );
   }, [leads, search]);
 
   const toggleId = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    const current = form.getValues("selectedIds");
+    const next = current.includes(id)
+      ? current.filter((x) => x !== id)
+      : [...current, id];
+    form.setValue("selectedIds", next, { shouldValidate: true });
   };
 
-  const handleEnqueue = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (selectedIds.length === 0) {
-      setError("Select at least one lead.");
-      return;
-    }
+  const onSubmit = async (values: BulkEmailValues) => {
     setError(null);
     setSubmitting(true);
     try {
       const res = await api.post("/email-queue/enqueue", {
-        leadIds: selectedIds,
-        subject,
-        body,
+        leadIds: values.selectedIds,
+        subject: values.subject.trim(),
+        body: values.body.trim(),
       });
       const { batchId, queued } = res.data?.data || {};
       if (!batchId || queued === 0) {
@@ -150,6 +180,7 @@ export function BulkEmailModal({
     setError(null);
     setStatus(null);
     setSearch("");
+    form.reset({ selectedIds: [], subject: "", body: "" });
     onClose();
   };
 
@@ -215,113 +246,140 @@ export function BulkEmailModal({
               </div>
             </div>
           ) : (
-            <form id="bulk-email-form" onSubmit={handleEnqueue} className="space-y-4">
-              {/* Recipient Selection */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="text-xs font-medium text-stone-600 tabular-nums">
-                    Recipients ({selectedIds.length} of {leads.length} with email)
-                  </Label>
-                  <Select
-                    value={
-                      selectedIds.length === leads.length && leads.length > 0
-                        ? "all"
-                        : selectedIds.length === 20
-                          ? "20"
-                          : selectedIds.length === 50
-                            ? "50"
-                            : selectedIds.length === 0
-                              ? "none"
-                              : "custom"
-                    }
-                    onValueChange={(val) => {
-                      if (val === "all") setSelectedIds(leads.map((l) => l.leadId));
-                      else if (val === "20") setSelectedIds(leads.slice(0, 20).map((l) => l.leadId));
-                      else if (val === "50") setSelectedIds(leads.slice(0, 50).map((l) => l.leadId));
-                      else if (val === "none") setSelectedIds([]);
-                    }}
-                  >
-                    <SelectTrigger className="h-7 w-32 text-[11px] bg-white border-stone-200 rounded-lg">
-                      <SelectValue placeholder="Quick select" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Select all</SelectItem>
-                      <SelectItem value="20">Top 20</SelectItem>
-                      <SelectItem value="50">Top 50</SelectItem>
-                      <SelectItem value="none">Clear all</SelectItem>
-                      <SelectItem value="custom" disabled>Custom ({selectedIds.length})</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+            <Form {...form}>
+              <form id="bulk-email-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                {/* Recipient Selection */}
+                <FormField
+                  control={form.control}
+                  name="selectedIds"
+                  render={() => (
+                    <FormItem className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-xs font-medium text-stone-600 tabular-nums">
+                          Recipients ({selectedIds.length} of {leads.length} with email)
+                        </Label>
+                        <Select
+                          value={
+                            selectedIds.length === leads.length && leads.length > 0
+                              ? "all"
+                              : selectedIds.length === 20
+                                ? "20"
+                                : selectedIds.length === 50
+                                  ? "50"
+                                  : selectedIds.length === 0
+                                    ? "none"
+                                    : "custom"
+                          }
+                          onValueChange={(val) => {
+                            if (val === "all")
+                              form.setValue("selectedIds", leads.map((l) => l.leadId), { shouldValidate: true });
+                            else if (val === "20")
+                              form.setValue("selectedIds", leads.slice(0, 20).map((l) => l.leadId), { shouldValidate: true });
+                            else if (val === "50")
+                              form.setValue("selectedIds", leads.slice(0, 50).map((l) => l.leadId), { shouldValidate: true });
+                            else if (val === "none")
+                              form.setValue("selectedIds", [], { shouldValidate: true });
+                          }}
+                        >
+                          <SelectTrigger className="h-7 w-32 text-[11px] bg-white border-stone-200 rounded-lg">
+                            <SelectValue placeholder="Quick select" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">Select all</SelectItem>
+                            <SelectItem value="20">Top 20</SelectItem>
+                            <SelectItem value="50">Top 50</SelectItem>
+                            <SelectItem value="none">Clear all</SelectItem>
+                            <SelectItem value="custom" disabled>Custom ({selectedIds.length})</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-stone-400" />
-                  <Input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter recipients by name or email"
-                    className="h-8 pl-8 text-xs bg-white"
-                  />
-                </div>
-
-                <div className="max-h-52 overflow-y-auto rounded-lg border border-stone-200 bg-white divide-y divide-stone-100">
-                  {loadingLeads ? (
-                    <div className="p-3 space-y-2 animate-pulse">
-                      {[0, 1, 2, 3].map((i) => (
-                        <div key={i} className="h-7 rounded bg-stone-100" />
-                      ))}
-                    </div>
-                  ) : filteredLeads.length === 0 ? (
-                    <p className="p-4 text-center text-xs text-stone-400">
-                      No leads with an email address found.
-                    </p>
-                  ) : (
-                    filteredLeads.map((lead) => (
-                      <label
-                        key={lead.leadId}
-                        className="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-oatmeal-100/60 cursor-pointer"
-                      >
-                        <Checkbox
-                          checked={selectedIds.includes(lead.leadId)}
-                          onCheckedChange={() => toggleId(lead.leadId)}
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-stone-400" />
+                        <Input
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          placeholder="Filter recipients by name or email"
+                          className="h-8 pl-8 text-xs bg-white"
                         />
-                        <span className="font-medium text-stone-800 truncate">{lead.name}</span>
-                        <span className="text-stone-400 truncate ml-auto">{lead.email}</span>
-                      </label>
-                    ))
+                      </div>
+
+                      <div className="max-h-52 overflow-y-auto rounded-lg border border-stone-200 bg-white divide-y divide-stone-100">
+                        {loadingLeads ? (
+                          <div className="p-3 space-y-2 animate-pulse">
+                            {[0, 1, 2, 3].map((i) => (
+                              <div key={i} className="h-7 rounded bg-stone-100" />
+                            ))}
+                          </div>
+                        ) : filteredLeads.length === 0 ? (
+                          <p className="p-4 text-center text-xs text-stone-400">
+                            No leads with an email address found.
+                          </p>
+                        ) : (
+                          filteredLeads.map((lead) => (
+                            <label
+                              key={lead.leadId}
+                              className="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-oatmeal-100/60 cursor-pointer"
+                            >
+                              <Checkbox
+                                checked={selectedIds.includes(lead.leadId)}
+                                onCheckedChange={() => toggleId(lead.leadId)}
+                              />
+                              <span className="font-medium text-stone-800 truncate">{lead.name}</span>
+                              <span className="text-stone-400 truncate ml-auto">{lead.email}</span>
+                            </label>
+                          ))
+                        )}
+                      </div>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
                   )}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-stone-600 mb-1">
-                  Subject (supports {"{{name}}"})
-                </label>
-                <Input
-                  required
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Quick question for {{name}}"
-                  className="h-9 text-xs bg-white"
                 />
-              </div>
 
-              <div>
-                <label className="block text-xs font-medium text-stone-600 mb-1">
-                  Message
-                </label>
-                <Textarea
-                  required
-                  rows={5}
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Hi {{name}}, ..."
-                  className="text-xs bg-white"
+                <FormField
+                  control={form.control}
+                  name="subject"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-medium text-stone-600">
+                        Subject (supports {"{{name}}"})
+                      </FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          placeholder="Quick question for {{name}}"
+                          className="h-9 text-xs bg-white"
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
                 />
-              </div>
 
-              {error && <p className="text-xs text-rose-600">{error}</p>}
-            </form>
+                <FormField
+                  control={form.control}
+                  name="body"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-medium text-stone-600">
+                        Message
+                      </FormLabel>
+                      <FormControl>
+                        <Textarea
+                          {...field}
+                          rows={5}
+                          placeholder="Hi {{name}}, ..."
+                          className="text-xs bg-white"
+                        />
+                      </FormControl>
+                      <FormMessage className="text-[11px]" />
+                    </FormItem>
+                  )}
+                />
+
+                {error && <p className="text-xs text-rose-600">{error}</p>}
+              </form>
+            </Form>
           )}
         </div>
 

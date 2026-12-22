@@ -2,35 +2,25 @@
 
 import { useState } from "react";
 import {
-  Loader2,
   MessageSquareText,
   Pencil,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
+import {
+  WhatsAppTemplate,
+  WhatsAppTemplateModal,
+} from "@/components/features/whatsapp/WhatsAppTemplateModal";
 import { Button } from "@/components/ui/button";
 import { DeleteConfirmModal } from "@/components/ui/delete-confirm-modal";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { useFetch } from "@/hooks";
 import api from "@/lib/axios";
 
-export interface WhatsAppTemplate {
-  _id: string;
-  name: string;
-  content: string;
-  updatedAt?: string;
-}
+export type { WhatsAppTemplate };
 
 export default function WhatsAppTemplatesPage() {
   const {
@@ -45,10 +35,6 @@ export default function WhatsAppTemplatesPage() {
   const [search, setSearch] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editing, setEditing] = useState<WhatsAppTemplate | null>(null);
-  const [name, setName] = useState("");
-  const [content, setContent] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [templateToDelete, setTemplateToDelete] =
     useState<WhatsAppTemplate | null>(null);
@@ -64,50 +50,12 @@ export default function WhatsAppTemplatesPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setName("");
-    setContent("");
-    setErrorMsg(null);
     setIsFormOpen(true);
   };
 
   const openEdit = (tpl: WhatsAppTemplate) => {
     setEditing(tpl);
-    setName(tpl.name);
-    setContent(tpl.content);
-    setErrorMsg(null);
     setIsFormOpen(true);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    if (!name.trim() || !content.trim()) {
-      setErrorMsg("Template name and message content are required.");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      if (editing) {
-        await api.patch(`/whatsapp-templates/${editing._id}`, {
-          name: name.trim(),
-          content: content.trim(),
-        });
-      } else {
-        await api.post("/whatsapp-templates", {
-          name: name.trim(),
-          content: content.trim(),
-        });
-      }
-      setIsFormOpen(false);
-      await refetch();
-    } catch (err: any) {
-      setErrorMsg(
-        err?.response?.data?.message || "Failed to save WhatsApp template.",
-      );
-    } finally {
-      setSaving(false);
-    }
   };
 
   const handleDelete = async () => {
@@ -223,73 +171,15 @@ export default function WhatsAppTemplatesPage() {
         </div>
       )}
 
-      {/* Create / Edit Modal */}
-      <Sheet open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <SheetContent
-          side="right"
-          className="w-full sm:max-w-lg overflow-y-auto bg-[#FCFBF8] border-l border-stone-200/90 p-6 sm:p-8 text-stone-800 shadow-2xl"
-        >
-          <SheetHeader className="pb-4 border-b border-stone-200 text-left">
-            <SheetTitle className="text-botanical-950">
-              {editing ? "Edit WhatsApp Template" : "New WhatsApp Template"}
-            </SheetTitle>
-            <SheetDescription className="text-xs text-stone-500">
-              Use <code className="text-botanical-800">{"{{name}}"}</code> where
-              the lead&apos;s name should appear.
-            </SheetDescription>
-          </SheetHeader>
-
-          <form onSubmit={handleSave} className="space-y-4 pt-5">
-            <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
-                Template Name
-              </label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Intro Offer, Follow-up, Meeting Reminder"
-                required
-                className="h-9 text-xs bg-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
-                Message Content
-              </label>
-              <Textarea
-                rows={6}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Hi {{name}}, I noticed your business..."
-                required
-                className="text-xs bg-white"
-              />
-            </div>
-
-            {errorMsg && <p className="text-xs text-rose-600">{errorMsg}</p>}
-
-            <div className="flex justify-end gap-2.5 pt-4 border-t border-stone-200/70">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setIsFormOpen(false)}
-                className="rounded-full h-10 px-5 text-sm"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={saving}
-                className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm gap-2"
-              >
-                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>{editing ? "Save Changes" : "Create Template"}</span>
-              </Button>
-            </div>
-          </form>
-        </SheetContent>
-      </Sheet>
+      {/* Standalone Create / Edit Modal */}
+      <WhatsAppTemplateModal
+        template={editing}
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
+        onSaved={() => {
+          refetch();
+        }}
+      />
 
       {/* Delete Confirmation */}
       <DeleteConfirmModal
