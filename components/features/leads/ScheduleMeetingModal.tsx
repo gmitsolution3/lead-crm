@@ -195,9 +195,8 @@ export function ScheduleMeetingModal({
             <div className="flex justify-end">
               <Button
                 type="button"
-                size="sm"
                 onClick={onClose}
-                className="bg-botanical-800 text-white rounded-full px-5"
+                className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm"
               >
                 Done
               </Button>
@@ -362,17 +361,21 @@ export function ScheduleMeetingModal({
 
             {errorMsg && <p className="text-xs text-rose-600">{errorMsg}</p>}
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-stone-200/70">
-              <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-stone-200/70">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onClose}
+                className="rounded-full h-10 px-5 text-sm"
+              >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                size="sm"
                 disabled={submitting}
-                className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full px-5 gap-1.5"
+                className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm gap-2"
               >
-                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>Send Meeting Invite</span>
               </Button>
             </div>
