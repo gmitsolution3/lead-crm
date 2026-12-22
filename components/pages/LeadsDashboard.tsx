@@ -3,6 +3,7 @@
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
 import { EditLeadInfoModal } from "@/components/features/leads/EditLeadInfoModal";
 import { ScheduleMeetingModal } from "@/components/features/leads/ScheduleMeetingModal";
+import { WhatsAppMessageModal } from "@/components/features/leads/WhatsAppMessageModal";
 import { LeadsHeader } from "@/components/features/leads/LeadsHeader";
 import { LeadsFilters } from "@/components/features/leads/LeadsFilters";
 import { BulkEmailModal } from "@/components/features/leads/BulkEmailModal";
@@ -54,6 +55,7 @@ import {
   FilterX,
   Globe,
   Mail,
+  MessageCircle,
   MoreHorizontal,
   Pencil,
   Phone,
@@ -218,6 +220,8 @@ export default function LeadsDashboard({
   const [isEditInfoOpen, setIsEditInfoOpen] = useState(false);
   const [leadToSchedule, setLeadToSchedule] = useState<Lead | null>(null);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [leadToWhatsApp, setLeadToWhatsApp] = useState<Lead | null>(null);
+  const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
 
   // 1. Fetch search group metadata & DB-computed metrics
   const {
@@ -1357,6 +1361,16 @@ export default function LeadsDashboard({
                               <span>Schedule Google Meet</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
+                              onClick={() => {
+                                setLeadToWhatsApp(lead);
+                                setIsWhatsAppOpen(true);
+                              }}
+                              className="gap-2 cursor-pointer"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Send WhatsApp</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
                               onClick={() => handleOpenPipeline(lead)}
                               className="gap-2 cursor-pointer font-semibold text-botanical-900"
                             >
@@ -1458,6 +1472,22 @@ export default function LeadsDashboard({
           refetchLeads();
           refetchGroup();
           setSyncFeedback("Google Meet invite sent to lead");
+          setTimeout(() => setSyncFeedback(null), 3000);
+        }}
+      />
+
+      {/* Send WhatsApp Message Modal */}
+      <WhatsAppMessageModal
+        lead={leadToWhatsApp}
+        isOpen={isWhatsAppOpen}
+        onClose={() => {
+          setIsWhatsAppOpen(false);
+          setLeadToWhatsApp(null);
+        }}
+        onSent={() => {
+          refetchLeads();
+          refetchGroup();
+          setSyncFeedback("WhatsApp message logged to lead activity");
           setTimeout(() => setSyncFeedback(null), 3000);
         }}
       />

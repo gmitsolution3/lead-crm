@@ -1,6 +1,7 @@
 import React from "react";
 import {
   LayoutDashboard,
+  MessageSquareText,
   Users,
   UserCog,
   Settings,
@@ -42,6 +43,12 @@ export const MASTER_NAVIGATION: NavSection[] = [
         title: "Lead Directory",
         href: "/leads",
         icon: Users,
+        roles: ["admin", "moderator"],
+      },
+      {
+        title: "WhatsApp Templates",
+        href: "/whatsapp-templates",
+        icon: MessageSquareText,
         roles: ["admin", "moderator"],
       },
     ],
