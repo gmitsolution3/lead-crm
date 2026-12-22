@@ -2,6 +2,7 @@
 
 import { LeadDetailSheet } from "@/components/features/leads/LeadDetailSheet";
 import { EditLeadInfoModal } from "@/components/features/leads/EditLeadInfoModal";
+import { ScheduleMeetingModal } from "@/components/features/leads/ScheduleMeetingModal";
 import { LeadsHeader } from "@/components/features/leads/LeadsHeader";
 import { LeadsFilters } from "@/components/features/leads/LeadsFilters";
 import { BulkEmailModal } from "@/components/features/leads/BulkEmailModal";
@@ -61,6 +62,7 @@ import {
   Target,
   Trash2,
   Users,
+  Video,
 } from "lucide-react";
 import {
   usePathname,
@@ -214,6 +216,8 @@ export default function LeadsDashboard({
   const [isBulkEmailOpen, setIsBulkEmailOpen] = useState(false);
   const [leadToEditInfo, setLeadToEditInfo] = useState<Lead | null>(null);
   const [isEditInfoOpen, setIsEditInfoOpen] = useState(false);
+  const [leadToSchedule, setLeadToSchedule] = useState<Lead | null>(null);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
 
   // 1. Fetch search group metadata & DB-computed metrics
   const {
@@ -1343,6 +1347,16 @@ export default function LeadsDashboard({
                               <span>Edit Lead Info</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
+                              onClick={() => {
+                                setLeadToSchedule(lead);
+                                setIsScheduleOpen(true);
+                              }}
+                              className="gap-2 cursor-pointer"
+                            >
+                              <Video className="h-3.5 w-3.5 text-terracotta-600" />
+                              <span>Schedule Google Meet</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
                               onClick={() => handleOpenPipeline(lead)}
                               className="gap-2 cursor-pointer font-semibold text-botanical-900"
                             >
@@ -1429,6 +1443,22 @@ export default function LeadsDashboard({
           refetchGroup();
           setSyncFeedback("Lead info updated successfully");
           setTimeout(() => setSyncFeedback(null), 2500);
+        }}
+      />
+
+      {/* Schedule Google Meet Modal */}
+      <ScheduleMeetingModal
+        lead={leadToSchedule}
+        isOpen={isScheduleOpen}
+        onClose={() => {
+          setIsScheduleOpen(false);
+          setLeadToSchedule(null);
+        }}
+        onScheduled={() => {
+          refetchLeads();
+          refetchGroup();
+          setSyncFeedback("Google Meet invite sent to lead");
+          setTimeout(() => setSyncFeedback(null), 3000);
         }}
       />
 
