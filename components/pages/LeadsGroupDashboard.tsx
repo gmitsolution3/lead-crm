@@ -6,6 +6,7 @@ import { SearchGroupHeader } from "@/components/features/search-groups/SearchGro
 import { SearchGroupFilters } from "@/components/features/search-groups/SearchGroupFilters";
 import { SearchGroupGrid } from "@/components/features/search-groups/SearchGroupGrid";
 import { LeadFormModal } from "@/components/features/leads/LeadFormModal";
+import { UploadLeadsModal } from "@/components/features/leads/UploadLeadsModal";
 import { DeleteConfirmModal } from "@/components/ui/delete-confirm-modal";
 import { useDelete, useFetch } from "@/hooks";
 import type { SearchGroup, User } from "@/types";
@@ -30,6 +31,7 @@ export default function LeadsGroupDashboard({ user: _user }: LeadsGroupDashboard
 
   const [groupForAddLead, setGroupForAddLead] = useState<SearchGroup | null>(null);
   const [isGlobalAddLeadOpen, setIsGlobalAddLeadOpen] = useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [groupToDelete, setGroupToDelete] = useState<SearchGroup | null>(null);
   const [isDeleteGroupModalOpen, setIsDeleteGroupModalOpen] = useState(false);
 
@@ -138,6 +140,7 @@ export default function LeadsGroupDashboard({ user: _user }: LeadsGroupDashboard
         totalGroups={meta.total}
         potentialClientsCount={potentialClientsCount}
         onAddLead={() => setIsGlobalAddLeadOpen(true)}
+        onUploadLeads={() => setIsUploadModalOpen(true)}
       />
 
       <SearchGroupFilters
@@ -198,6 +201,12 @@ export default function LeadsGroupDashboard({ user: _user }: LeadsGroupDashboard
         targetGroup={groupForAddLead}
         searchGroups={groups}
         onSuccess={() => refetch()}
+      />
+
+      <UploadLeadsModal
+        isOpen={isUploadModalOpen}
+        onClose={() => setIsUploadModalOpen(false)}
+        onImported={() => refetch()}
       />
 
       <DeleteConfirmModal

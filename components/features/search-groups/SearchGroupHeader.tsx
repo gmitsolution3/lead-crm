@@ -1,18 +1,20 @@
 "use client";
 
-import { Plus, Target } from "lucide-react";
+import { Plus, Target, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface SearchGroupHeaderProps {
   totalGroups: number;
   potentialClientsCount: number;
   onAddLead: () => void;
+  onUploadLeads?: () => void;
 }
 
 export function SearchGroupHeader({
   totalGroups: _totalGroups,
   potentialClientsCount,
   onAddLead,
+  onUploadLeads,
 }: SearchGroupHeaderProps) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -34,6 +36,18 @@ export function SearchGroupHeader({
             <Target className="h-3.5 w-3.5 text-terracotta-600" />
             <span>{potentialClientsCount} without website</span>
           </span>
+        )}
+
+        {onUploadLeads && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onUploadLeads}
+            className="text-xs h-9 bg-[#FCFBF8] hover:bg-oatmeal-100 text-botanical-900 border-stone-200 gap-1.5 cursor-pointer rounded-full font-medium px-4"
+          >
+            <Upload className="h-3.5 w-3.5 text-botanical-700" />
+            <span>Upload CSV / XML</span>
+          </Button>
         )}
 
         <Button
