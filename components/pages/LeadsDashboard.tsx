@@ -10,10 +10,8 @@ import { BulkEmailModal } from "@/components/features/leads/BulkEmailModal";
 import { LeadFormModal } from "@/components/features/leads/LeadFormModal";
 import { ExtensionSearchModal } from "@/components/features/leads/ExtensionSearchModal";
 import { LeadPipelineModal } from "@/components/features/leads/LeadPipelineModal";
-import { LeadStatusModal } from "@/components/features/leads/LeadStatusModal";
 import { LeadTableSkeletonRows } from "@/components/features/leads/LeadTableSkeleton";
 import { Badge } from "@/components/ui/badge";
-import { Calendar } from "@/components/ui/calendar";
 import { DeleteConfirmModal } from "@/components/ui/delete-confirm-modal";
 import {
   DropdownMenu,
@@ -25,11 +23,6 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
   Table,
   TableBody,
   TableCell,
@@ -37,7 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useDelete, useFetch, usePatch } from "@/hooks";
+import { useDelete, useFetch } from "@/hooks";
 import { useSession } from "@/lib/auth-client";
 import { cn, formatShortDateTime } from "@/lib/utils";
 import type { LeadPriority, LeadStatus, User } from "@/types";
@@ -282,8 +275,6 @@ export default function LeadsDashboard({
   const [sortBy, setSortBy] = useState<string>(initialSortBy);
   const [page, setPage] = useState<number>(initialPage);
   const [limit, setLimit] = useState<number>(initialLimit);
-  const [statusModalLead, setStatusModalLead] = useState<Lead | null>(null);
-  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
 
   // Debounce search input
   useEffect(() => {
@@ -424,90 +415,6 @@ export default function LeadsDashboard({
     setSortBy("default");
     setPage(1);
   }, []);
-
-  // Mutation hook for lead updates with automatic cache invalidation
-  const { mutateAsync: updateLeadMutation } = usePatch("/leads", {
-    invalidateQueries: [["/search-groups"], ["/leads"]],
-  });
-
-  // Quick 1-click priority change from table row
-  const handleQuickPriorityChange = async (
-    leadId: string,
-    newPriority: LeadPriority,
-  ) => {
-    try {
-      await updateLeadMutation({
-        id: leadId,
-        data: {
-          priority: newPriority,
-          groupId: targetGroupId,
-          updatedBy: session?.user
-            ? {
-                userId: session.user.id,
-                name: session.user.name,
-                email: session.user.email,
-              }
-            : undefined,
-        },
-      });
-      refetchLeads();
-      setSyncFeedback(
-        `Priority updated to "${newPriority.charAt(0).toUpperCase() + newPriority.slice(1)}"`,
-      );
-      setTimeout(() => setSyncFeedback(null), 2500);
-    } catch (err) {
-      console.error("Failed to update priority:", err);
-    }
-  };
-
-  const [activeFollowUpLeadId, setActiveFollowUpLeadId] = useState<
-    string | null
-  >(null);
-  const [activeFollowUpTime, setActiveFollowUpTime] =
-    useState<string>("10:00");
-
-  const handleQuickFollowUpChange = async (
-    leadId: string,
-    newFollowUpDate: number | null,
-  ) => {
-    setActiveFollowUpLeadId(null);
-    try {
-      await updateLeadMutation({
-        id: leadId,
-        data: {
-          followUpDate: newFollowUpDate,
-          groupId: targetGroupId,
-          updatedBy: session?.user
-            ? {
-                userId: session.user.id,
-                name: session.user.name,
-                email: session.user.email,
-              }
-            : undefined,
-        },
-      });
-      refetchLeads();
-      setSyncFeedback(
-        newFollowUpDate
-          ? `Follow-up set to ${formatShortDateTime(newFollowUpDate)}`
-          : "Follow-up date cleared",
-      );
-      setTimeout(() => setSyncFeedback(null), 2500);
-    } catch (err) {
-      console.error("Failed to update follow-up date:", err);
-    }
-  };
-
-  const handleQuickPresetDate = (
-    leadId: string,
-    daysFromNow: number,
-  ) => {
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + daysFromNow);
-    const [h, m] = activeFollowUpTime.split(":").map(Number);
-    targetDate.setHours(isNaN(h) ? 10 : h, isNaN(m) ? 0 : m, 0, 0);
-    handleQuickFollowUpChange(leadId, targetDate.getTime());
-  };
 
   // Separate Modal states: View Details, Pipeline & Status, Activity & Notes
   const [selectedLeadForView, setSelectedLeadForView] =
@@ -862,20 +769,9 @@ export default function LeadsDashboard({
                         </div>
                       </TableCell>
 
-                      {/* Status Column with Inline Quick Dropdown */}
+                      {/* Status Column */}
                       <TableCell className="px-4 py-3.5">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setStatusModalLead(lead);
-                            setIsStatusModalOpen(true);
-                          }}
-                          title="Click to update status"
-                          className="outline-none cursor-pointer focus:ring-1 focus:ring-botanical-500 rounded-full hover:opacity-85 transition-opacity"
-                        >
-                          {getStatusBadge(lead.status)}
-                        </button>
+                        {getStatusBadge(lead.status)}
                       </TableCell>
 
                       {/* Contact Stack (Email / Phone) */}
@@ -907,66 +803,11 @@ export default function LeadsDashboard({
                         </div>
                       </TableCell>
 
-                      {/* Priority & Follow-Up with Direct Calendar Popover */}
+                      {/* Priority & Follow-Up Column */}
                       <TableCell className="px-4 py-3.5">
                         <div className="flex flex-col gap-1 text-xs">
                           <div className="flex items-center gap-1.5">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                render={
-                                  <button
-                                    type="button"
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="cursor-pointer focus:outline-none focus:ring-1 focus:ring-botanical-500/40 rounded transition-transform active:scale-95"
-                                    title="Click to change Priority"
-                                  >
-                                    {getPriorityBadge(lead.priority)}
-                                  </button>
-                                }
-                              />
-                              <DropdownMenuContent
-                                align="start"
-                                onClick={(e) => e.stopPropagation()}
-                                className="w-32 p-1 bg-[#FCFBF8] border-stone-200 shadow-md text-xs"
-                              >
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    handleQuickPriorityChange(
-                                      lead.leadId,
-                                      "high",
-                                    )
-                                  }
-                                  className="gap-2 cursor-pointer font-medium text-rose-700 hover:bg-rose-50"
-                                >
-                                  <ArrowUp className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                                  <span>High</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    handleQuickPriorityChange(
-                                      lead.leadId,
-                                      "medium",
-                                    )
-                                  }
-                                  className="gap-2 cursor-pointer font-medium text-amber-800 hover:bg-amber-50"
-                                >
-                                  <Equal className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                                  <span>Medium</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    handleQuickPriorityChange(
-                                      lead.leadId,
-                                      "low",
-                                    )
-                                  }
-                                  className="gap-2 cursor-pointer font-medium text-stone-700 hover:bg-stone-100"
-                                >
-                                  <ArrowDown className="h-3.5 w-3.5 text-stone-500 shrink-0" />
-                                  <span>Low</span>
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                            {getPriorityBadge(lead.priority)}
                             {lead.dealValue ? (
                               <span className="text-[10px] font-bold text-botanical-800 bg-sage-100/80 px-1.5 py-0.2 rounded">
                                 ${lead.dealValue}
@@ -974,271 +815,30 @@ export default function LeadsDashboard({
                             ) : null}
                           </div>
 
-                          {/* Quick Follow-Up Calendar Popover */}
-                          <Popover
-                            open={
-                              activeFollowUpLeadId === lead.leadId
-                            }
-                            onOpenChange={(open) => {
-                              if (open) {
-                                setActiveFollowUpLeadId(lead.leadId);
-                                if (lead.followUpDate) {
-                                  const d = new Date(
-                                    lead.followUpDate,
-                                  );
-                                  const hh = String(
-                                    d.getHours(),
-                                  ).padStart(2, "0");
-                                  const mm = String(
-                                    d.getMinutes(),
-                                  ).padStart(2, "0");
-                                  setActiveFollowUpTime(
-                                    `${hh}:${mm}`,
-                                  );
-                                } else {
-                                  setActiveFollowUpTime("10:00");
-                                }
-                              } else {
-                                setActiveFollowUpLeadId(null);
-                              }
-                            }}
-                          >
-                            <PopoverTrigger
-                              render={
-                                <button
-                                  type="button"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex items-center gap-1.5 text-[11px] rounded-md px-1.5 py-0.5 -ml-1 text-stone-600 hover:text-botanical-900 hover:bg-oatmeal-200/70 transition-colors cursor-pointer group text-left border border-transparent hover:border-stone-200/70"
-                                  title="Click to update follow-up date and time"
-                                >
-                                  <CalendarIcon className="h-3 w-3 text-stone-400 group-hover:text-botanical-700 shrink-0" />
-                                  {lead.followUpDate ? (
-                                    lead.followUpDate < Date.now() &&
-                                    ![
-                                      "converted",
-                                      "not_interested",
-                                      "invalid",
-                                    ].includes(lead.status || "") ? (
-                                      <span className="font-bold text-terracotta-700 bg-terracotta-100 px-1.5 py-0.2 rounded">
-                                        Overdue:{" "}
-                                        {formatShortDateTime(
-                                          lead.followUpDate,
-                                        )}
-                                      </span>
-                                    ) : (
-                                      <span className="font-medium text-stone-700 group-hover:text-botanical-900">
-                                        {formatShortDateTime(
-                                          lead.followUpDate,
-                                        )}
-                                      </span>
-                                    )
-                                  ) : (
-                                    <span className="text-stone-400 group-hover:text-botanical-700">
-                                      + Set follow-up
-                                    </span>
-                                  )}
-                                </button>
-                              }
-                            />
-                            <PopoverContent
-                              align="start"
-                              sideOffset={4}
-                              onClick={(e) => e.stopPropagation()}
-                              className="p-3 w-auto bg-[#FCFBF8] border border-stone-200/90 rounded-xl shadow-lg max-w-xs"
-                            >
-                              <div className="space-y-3">
-                                <div className="flex items-center justify-between border-b border-stone-100 pb-2 px-1">
-                                  <span className="text-xs font-medium text-stone-600">
-                                    Set follow-up
-                                  </span>
-                                  {lead.followUpDate && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleQuickFollowUpChange(
-                                          lead.leadId,
-                                          null,
-                                        )
-                                      }
-                                      className="text-[11px] text-terracotta-700 hover:text-terracotta-900 hover:underline font-semibold cursor-pointer"
-                                    >
-                                      Clear Date
-                                    </button>
-                                  )}
-                                </div>
-
-                                {/* Quick Presets inside Popover */}
-                                <div className="flex items-center gap-1 px-1">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleQuickPresetDate(
-                                        lead.leadId,
-                                        1,
-                                      )
-                                    }
-                                    className="text-[10px] px-2 py-0.5 rounded-lg bg-oatmeal-100/90 hover:bg-oatmeal-200 text-stone-700 hover:text-botanical-900 font-semibold border border-stone-200/60 transition-colors cursor-pointer"
-                                  >
-                                    Tomorrow
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleQuickPresetDate(
-                                        lead.leadId,
-                                        3,
-                                      )
-                                    }
-                                    className="text-[10px] px-2 py-0.5 rounded-lg bg-oatmeal-100/90 hover:bg-oatmeal-200 text-stone-700 hover:text-botanical-900 font-semibold border border-stone-200/60 transition-colors cursor-pointer"
-                                  >
-                                    In 3 Days
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleQuickPresetDate(
-                                        lead.leadId,
-                                        7,
-                                      )
-                                    }
-                                    className="text-[10px] px-2 py-0.5 rounded-lg bg-oatmeal-100/90 hover:bg-oatmeal-200 text-stone-700 hover:text-botanical-900 font-semibold border border-stone-200/60 transition-colors cursor-pointer"
-                                  >
-                                    Next Week
-                                  </button>
-                                </div>
-
-                                <Calendar
-                                  mode="single"
-                                  selected={
-                                    lead.followUpDate
-                                      ? new Date(lead.followUpDate)
-                                      : undefined
-                                  }
-                                  onSelect={(date) => {
-                                    if (date) {
-                                      const [h, m] =
-                                        activeFollowUpTime
-                                          .split(":")
-                                          .map(Number);
-                                      const combined = new Date(date);
-                                      combined.setHours(
-                                        isNaN(h) ? 10 : h,
-                                        isNaN(m) ? 0 : m,
-                                        0,
-                                        0,
-                                      );
-                                      handleQuickFollowUpChange(
-                                        lead.leadId,
-                                        combined.getTime(),
-                                      );
-                                    } else {
-                                      handleQuickFollowUpChange(
-                                        lead.leadId,
-                                        null,
-                                      );
-                                    }
-                                  }}
-                                  disabled={(date) => {
-                                    const today = new Date();
-                                    today.setHours(0, 0, 0, 0);
-                                    return date < today;
-                                  }}
-                                  autoFocus
-                                />
-
-                                {/* Time of Follow-Up in Table Popover */}
-                                <div className="pt-2.5 border-t border-stone-100 space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-1.5 text-xs text-stone-700 font-semibold">
-                                      <Clock className="h-3.5 w-3.5 text-botanical-700" />
-                                      <span>Call Time</span>
-                                    </div>
-                                    <input
-                                      type="time"
-                                      value={activeFollowUpTime}
-                                      onChange={(e) => {
-                                        const newTime =
-                                          e.target.value;
-                                        setActiveFollowUpTime(
-                                          newTime,
-                                        );
-                                        if (lead.followUpDate) {
-                                          const [h, m] = newTime
-                                            .split(":")
-                                            .map(Number);
-                                          const updated = new Date(
-                                            lead.followUpDate,
-                                          );
-                                          updated.setHours(
-                                            isNaN(h) ? 10 : h,
-                                            isNaN(m) ? 0 : m,
-                                            0,
-                                            0,
-                                          );
-                                          handleQuickFollowUpChange(
-                                            lead.leadId,
-                                            updated.getTime(),
-                                          );
-                                        }
-                                      }}
-                                      className="h-8 px-2.5 rounded-lg border border-stone-300 bg-paper text-xs font-semibold text-stone-800 focus:outline-none focus:ring-1 focus:ring-botanical-500"
-                                    />
-                                  </div>
-
-                                  {/* Quick Time Slots */}
-                                  <div className="flex items-center justify-between gap-1 pt-0.5">
-                                    {[
-                                      "09:30",
-                                      "11:00",
-                                      "14:30",
-                                      "16:00",
-                                    ].map((slot) => {
-                                      const [h, m] = slot
-                                        .split(":")
-                                        .map(Number);
-                                      const label = `${h > 12 ? h - 12 : h}:${m === 0 ? "00" : m} ${h >= 12 ? "PM" : "AM"}`;
-                                      return (
-                                        <button
-                                          key={slot}
-                                          type="button"
-                                          onClick={() => {
-                                            setActiveFollowUpTime(
-                                              slot,
-                                            );
-                                            if (lead.followUpDate) {
-                                              const updated =
-                                                new Date(
-                                                  lead.followUpDate,
-                                                );
-                                              updated.setHours(
-                                                h,
-                                                m,
-                                                0,
-                                                0,
-                                              );
-                                              handleQuickFollowUpChange(
-                                                lead.leadId,
-                                                updated.getTime(),
-                                              );
-                                            }
-                                          }}
-                                          className={cn(
-                                            "text-[10px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer font-medium",
-                                            activeFollowUpTime ===
-                                              slot
-                                              ? "bg-botanical-800 text-white border-botanical-900 font-bold shadow-2xs"
-                                              : "bg-oatmeal-100 border-stone-200/80 text-stone-600 hover:bg-oatmeal-200",
-                                          )}
-                                        >
-                                          {label}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              </div>
-                            </PopoverContent>
-                          </Popover>
+                          <div className="inline-flex items-center gap-1.5 text-[11px] text-stone-600">
+                            <CalendarIcon className="h-3 w-3 text-stone-400 shrink-0" />
+                            {lead.followUpDate ? (
+                              lead.followUpDate < Date.now() &&
+                              ![
+                                "converted",
+                                "not_interested",
+                                "invalid",
+                              ].includes(lead.status || "") ? (
+                                <span className="font-bold text-terracotta-700 bg-terracotta-100 px-1.5 py-0.2 rounded">
+                                  Overdue:{" "}
+                                  {formatShortDateTime(lead.followUpDate)}
+                                </span>
+                              ) : (
+                                <span className="font-medium text-stone-700">
+                                  {formatShortDateTime(lead.followUpDate)}
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-stone-400">
+                                No follow-up
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </TableCell>
 
@@ -1548,23 +1148,6 @@ export default function LeadsDashboard({
         isOpen={isExtractModalOpen}
         onClose={() => setIsExtractModalOpen(false)}
         initialQuery={groupQuery || ""}
-      />
-
-      {/* Quick Status Update Modal */}
-      <LeadStatusModal
-        lead={statusModalLead}
-        isOpen={isStatusModalOpen}
-        onClose={() => {
-          setIsStatusModalOpen(false);
-          setStatusModalLead(null);
-        }}
-        onStatusUpdated={(updated) => {
-          refetchLeads();
-          setSyncFeedback(
-            `Status updated to "${(updated.status || "uncontacted").replace("_", " ")}"`,
-          );
-          setTimeout(() => setSyncFeedback(null), 2500);
-        }}
       />
     </div>
   );
