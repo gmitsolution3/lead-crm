@@ -50,8 +50,12 @@ interface WhatsAppMessageModalProps {
 const extractWhatsAppDigits = (raw: string): string => {
   const trimmed = raw.trim();
   const waMatch = trimmed.match(/wa\.me\/(\d+)/i);
-  if (waMatch) return waMatch[1];
-  return trimmed.replace(/\D/g, "");
+  let digits = waMatch ? waMatch[1] : trimmed.replace(/\D/g, "");
+  // Normalize local Bangladesh mobile numbers (01XXXXXXXXX -> 8801XXXXXXXXX)
+  if (/^01\d{9}$/.test(digits)) {
+    digits = `88${digits}`;
+  }
+  return digits;
 };
 
 const whatsappMessageSchema = z
@@ -143,7 +147,7 @@ export function WhatsAppMessageModal({
         : values.selectedPhone;
     const digits = extractWhatsAppDigits(targetPhone);
 
-    const url = `https://wa.me/${digits}?text=${encodeURIComponent(values.message.trim())}`;
+    const url = `https://web.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(values.message.trim())}`;
     window.open(url, "_blank", "noopener,noreferrer");
 
     onSent?.();
