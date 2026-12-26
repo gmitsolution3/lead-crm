@@ -1485,9 +1485,7 @@ export default function LeadsDashboard({
           setLeadToWhatsApp(null);
         }}
         onSent={() => {
-          refetchLeads();
-          refetchGroup();
-          setSyncFeedback("WhatsApp message logged to lead activity");
+          setSyncFeedback("WhatsApp opened for lead");
           setTimeout(() => setSyncFeedback(null), 3000);
         }}
       />

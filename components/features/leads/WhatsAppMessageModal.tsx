@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -82,8 +82,6 @@ export function WhatsAppMessageModal({
 }: WhatsAppMessageModalProps) {
   const [templates, setTemplates] = useState<WhatsAppTemplateItem[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const phoneOptions = useMemo(() => {
     if (!lead) return [];
@@ -114,7 +112,6 @@ export function WhatsAppMessageModal({
       message: "",
     });
     setSelectedTemplateId("");
-    setErrorMsg(null);
 
     api
       .get("/whatsapp-templates")
@@ -139,8 +136,7 @@ export function WhatsAppMessageModal({
     );
   };
 
-  const onSubmit = async (values: WhatsAppMessageValues) => {
-    setErrorMsg(null);
+  const onSubmit = (values: WhatsAppMessageValues) => {
     const targetPhone =
       values.selectedPhone === "__custom__"
         ? values.customPhone.trim()
@@ -150,21 +146,8 @@ export function WhatsAppMessageModal({
     const url = `https://wa.me/${digits}?text=${encodeURIComponent(values.message.trim())}`;
     window.open(url, "_blank", "noopener,noreferrer");
 
-    setSubmitting(true);
-    try {
-      await api.post(`/leads/${lead.leadId}/notes`, {
-        content: `WhatsApp message to ${targetPhone}: "${values.message.trim()}"`,
-      });
-      onSent?.();
-      onClose();
-    } catch (err: any) {
-      setErrorMsg(
-        err?.response?.data?.message ||
-          "WhatsApp opened, but failed to log activity note.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    onSent?.();
+    onClose();
   };
 
   return (
@@ -181,7 +164,7 @@ export function WhatsAppMessageModal({
           <SheetDescription className="text-xs text-stone-500">
             Choose a number and message for{" "}
             <strong className="text-stone-700">{lead.name}</strong>. Opens
-            WhatsApp pre-filled and logs it in activity.
+            WhatsApp pre-filled.
           </SheetDescription>
         </SheetHeader>
 
@@ -313,8 +296,6 @@ export function WhatsAppMessageModal({
               )}
             />
 
-            {errorMsg && <p className="text-xs text-rose-600">{errorMsg}</p>}
-
             <div className="flex justify-end gap-2.5 pt-4 border-t border-stone-200/70">
               <Button
                 type="button"
@@ -326,15 +307,10 @@ export function WhatsAppMessageModal({
               </Button>
               <Button
                 type="submit"
-                disabled={submitting}
                 className="bg-botanical-800 hover:bg-botanical-900 text-white rounded-full h-10 px-6 text-sm gap-2"
               >
-                {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <MessageCircle className="h-4 w-4" />
-                )}
-                <span>Open WhatsApp &amp; Log</span>
+                <MessageCircle className="h-4 w-4" />
+                <span>Send Message</span>
               </Button>
             </div>
           </form>
