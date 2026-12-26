@@ -14,7 +14,7 @@ import { Lead } from "@/types";
 import { usePatch } from "@/hooks";
 import api from "@/lib/axios";
 import { useQueryClient } from "@tanstack/react-query";
-import { formatDate, formatDateTime } from "@/lib/utils";
+import { buildWhatsAppUrl, formatDate, formatDateTime } from "@/lib/utils";
 import {
   Mail,
   Phone,
@@ -489,7 +489,7 @@ export function LeadDetailSheet({
                   </div>
                   {localWhatsapp && (
                     <a
-                      href={`https://wa.me/${localWhatsapp.replace(/[^0-9]/g, "")}`}
+                      href={buildWhatsAppUrl(localWhatsapp)}
                       target="_blank"
                       rel="noreferrer"
                       className="text-emerald-700 hover:text-emerald-800 cursor-pointer p-1 shrink-0"
@@ -503,7 +503,7 @@ export function LeadDetailSheet({
                 {!localWhatsapp && lead.phone && (
                   <div className="flex items-center gap-1.5 pt-1 border-t border-stone-100">
                     <a
-                      href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`}
+                      href={buildWhatsAppUrl(lead.phone)}
                       target="_blank"
                       rel="noreferrer"
                       className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 px-2 py-1 text-[10px] font-semibold text-emerald-800 transition-colors"
@@ -540,7 +540,7 @@ export function LeadDetailSheet({
                 {localWhatsapp && (
                   <div className="flex items-center justify-between pt-1 border-t border-stone-100">
                     <a
-                      href={`https://wa.me/${localWhatsapp.replace(/[^0-9]/g, "")}`}
+                      href={buildWhatsAppUrl(localWhatsapp)}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[10px] font-semibold text-emerald-700 hover:underline flex items-center gap-1"

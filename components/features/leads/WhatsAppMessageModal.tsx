@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/axios";
+import { buildWhatsAppUrl, extractWhatsAppDigits } from "@/lib/utils";
 import type { Lead } from "@/types";
 
 interface WhatsAppTemplateItem {
@@ -46,17 +47,6 @@ interface WhatsAppMessageModalProps {
   onClose: () => void;
   onSent?: () => void;
 }
-
-const extractWhatsAppDigits = (raw: string): string => {
-  const trimmed = raw.trim();
-  const waMatch = trimmed.match(/wa\.me\/(\d+)/i);
-  let digits = waMatch ? waMatch[1] : trimmed.replace(/\D/g, "");
-  // Normalize local Bangladesh mobile numbers (01XXXXXXXXX -> 8801XXXXXXXXX)
-  if (/^01\d{9}$/.test(digits)) {
-    digits = `88${digits}`;
-  }
-  return digits;
-};
 
 const whatsappMessageSchema = z
   .object({
@@ -145,9 +135,7 @@ export function WhatsAppMessageModal({
       values.selectedPhone === "__custom__"
         ? values.customPhone.trim()
         : values.selectedPhone;
-    const digits = extractWhatsAppDigits(targetPhone);
-
-    const url = `https://web.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(values.message.trim())}`;
+    const url = buildWhatsAppUrl(targetPhone, values.message.trim());
     window.open(url, "_blank", "noopener,noreferrer");
 
     onSent?.();

@@ -48,3 +48,19 @@ export function formatRelativeTime(dateString: string | number | Date): string {
   if (diffInDays < 7) return `${diffInDays}d ago`;
   return formatDate(dateString);
 }
+
+export function extractWhatsAppDigits(raw: string): string {
+  const trimmed = raw.trim();
+  const waMatch = trimmed.match(/wa\.me\/(\d+)/i);
+  let digits = waMatch ? waMatch[1] : trimmed.replace(/\D/g, "");
+  if (/^01\d{9}$/.test(digits)) {
+    digits = `88${digits}`;
+  }
+  return digits;
+}
+
+export function buildWhatsAppUrl(raw: string, text?: string): string {
+  const digits = extractWhatsAppDigits(raw);
+  const base = `https://web.whatsapp.com/send?phone=${digits}`;
+  return text ? `${base}&text=${encodeURIComponent(text)}` : base;
+}
